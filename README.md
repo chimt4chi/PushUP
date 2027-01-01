@@ -44,7 +44,8 @@ The APK is copied to `pushup-tracker.apk`. To update phones without a new APK, s
 - `src/updates.ts` finds and installs updates
 - `scripts/publish.mjs` sends an update to phones
 - `supabase/migrations` database table and access rules
-- `src/main.ts` screens
+- `src/groups.ts`, `src/group-screens.ts` group challenges. The rules are in `supabase/migrations/*_groups.sql`
+- `src/main.ts`, `src/ui.ts` the other screens and shared pieces
 
 The model file, `public/models/pose_landmarker_lite.task`, comes from
 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task

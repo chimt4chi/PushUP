@@ -6,12 +6,15 @@ import '@fontsource/barlow/latin-600.css'
 import '@fontsource/barlow-condensed/latin-600.css'
 import '@fontsource/barlow-condensed/latin-700.css'
 import './style.css'
+import { groupScreens, standing } from './group-screens'
+import { fetchBoard, latest, left, loadBoard, outdated, waiting, withLocal, type Board } from './groups'
 import { PushupCounter, type Cue } from './counter'
 import { currentAccount, signOut, startAuth, supabase } from './auth'
 import { authScreens } from './auth-screens'
 import { addSet, dayKey, lastSevenDays, loadSettings, loadVault, removeSet, repsByDay, saveSettings, saveVault, streak, type Settings, type Vault } from './store'
 import { sync } from './sync'
 import { CameraTracker, loadModel } from './tracker'
+import { esc, plural, stairs, tabs, type Tab } from './ui'
 import { applyUpdate, build, buildDate, checkForUpdate, pending, started } from './updates'
 
 const app = document.querySelector<HTMLElement>('#app')!
@@ -22,13 +25,15 @@ const on = (sel: string, fn: (el: HTMLElement) => void) =>
 /** The signed-in account's sets. Null while signed out. */
 let vault: Vault | null = null
 let owner = '' // the account id `vault` belongs to
+/** The account's groups, as last heard from the server. */
+let board: Board | null = null
+let boardProblem = ''
 let linkError = '' // why the last Google or email-link sign-in failed
 let settings: Settings
 /** What the Android back button does on the current screen. Null leaves the app. */
 let goBack: (() => void) | null = null
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 function speak(text: string) {
   if (!settings.voice) return
@@ -36,36 +41,110 @@ function speak(text: string) {
   TextToSpeech.speak({ text, lang: 'en-US', rate: 1.1, queueStrategy: 0 }).catch(() => {})
 }
 
-// ---------- Home ----------
+// ---------- Screens ----------
+
+const repsToday = () => repsByDay(vault?.sessions ?? []).get(dayKey(Date.now())) ?? 0
+/** Groups, with push-ups the server hasn't seen yet counted in. */
+const liveBoard = (): Board | null => board && { ...board, groups: withLocal(board.groups, owner, repsToday()) }
+
+/** My day in each group I'm still in, or none while today's targets aren't known. */
+function myChallenges() {
+  const b = liveBoard()
+  if (!b) return []
+  return b.groups.map((g) => ({ g, me: g.members.find((m) => m.id === owner)! }))
+}
+
+/** Push-ups that finish today's target in every group. The same push-ups count in all of them. */
+function challengeLeft(): number {
+  if (!board || outdated(board)) return 0
+  return Math.max(0, ...myChallenges().filter(({ me }) => latest(me).state === 'open').map(({ me }) => left(latest(me))))
+}
+
+const needsAttention = () =>
+  !!board && !outdated(board) && myChallenges().some(({ g, me }) => latest(me).state === 'out' || latest(me).debt > 0 && latest(me).state === 'open' || (g.leader === owner && waiting(g).length > 0))
+
+function draw(className: string, html: string, back: (() => void) | null, tab?: Tab) {
+  const same = app.className === className
+  app.className = className
+  app.innerHTML = html + (tab ? tabs(tab, needsAttention()) : '')
+  goBack = back
+  if (!same) scrollTo(0, 0)
+  on('[data-tab]', (el) => ({ home, groups: groups.list, history, settings: settingsScreen })[el.dataset.tab as Tab]())
+}
+
+/** Shows new data, unless the person is on another screen or about to confirm something. */
+function redraw() {
+  if (!vault || app.querySelector('[data-armed]')) return
+  if (app.classList.contains('home')) home()
+  else if (app.classList.contains('history')) history()
+  else groups.update()
+}
+
+async function refreshGroups() {
+  const uid = owner
+  try {
+    const b = await fetchBoard(supabase, uid)
+    if (owner !== uid) return
+    board = b
+    boardProblem = ''
+  } catch (e) {
+    if (owner !== uid) return
+    boardProblem = (e as Error).message
+  }
+  redraw()
+}
+
+const groups = groupScreens({
+  app, draw, home: () => home(),
+  uid: () => owner,
+  board: liveBoard,
+  problem: () => boardProblem,
+  refresh: refreshGroups,
+  name: () => settings.name,
+  saveName: (name) => void saveSettings((settings = { ...settings, name })),
+})
+
+// ---------- Today ----------
 
 function home() {
   if (!vault || !currentAccount()) {
     vault = null
     return auth.show('signin', linkError)
   }
-  const { sessions, unsent, deleted } = vault
-  const waiting = unsent.length + deleted.length
-  goBack = null
+  const { sessions } = vault
   const now = Date.now()
-  const today = repsByDay(sessions).get(dayKey(now)) ?? 0
+  const today = repsToday()
   const days = streak(sessions, now)
   const week = lastSevenDays(sessions, now)
   const top = Math.max(settings.goal, ...week.map((d) => d.reps))
-  const left = settings.goal - today
+  const mine = myChallenges()
+  const old = !!board && outdated(board)
+  const toClear = challengeLeft()
+  const goalLeft = settings.goal - today
+  const owing = old ? 0 : Math.max(0, ...mine.map(({ me }) => (latest(me).state === 'open' ? latest(me).debt : 0)))
 
-  app.className = 'home'
-  app.innerHTML = `
+  const line = toClear ? `${toClear} to go in today's challenge`
+    : goalLeft > 0 ? `${goalLeft} to go to your goal of ${settings.goal}` : `Goal of ${settings.goal} reached`
+  // The bar measures whatever the line above it is about.
+  const full = toClear ? today + toClear : settings.goal
+
+  draw('tab home', `
     <header class="mat">
-      <div class="bar"><h1>Today</h1><button class="quiet" id="settings">Settings</button></div>
+      <div class="bar"><h1>Today</h1><span>${days > 0 ? `${days}-day streak` : 'No streak yet'}</span></div>
       <p class="total">${today}</p>
-      <div class="tape" role="progressbar" aria-label="Daily goal" aria-valuemin="0" aria-valuemax="${settings.goal}" aria-valuenow="${Math.min(today, settings.goal)}">
-        <i style="width:${Math.min(100, (today / settings.goal) * 100)}%"></i>
-      </div>
-      <p class="sub"><span>${left > 0 ? `${left} to go of ${settings.goal}` : `Goal of ${settings.goal} reached`}</span>
-        <span>${days > 0 ? `${days}-day streak` : 'No streak yet'}</span></p>
-      <button class="primary" id="start">Start push-ups</button>
+      <div class="tape" role="progressbar" aria-label="Today" aria-valuemin="0" aria-valuemax="${full}" aria-valuenow="${Math.min(today, full)}"><i style="width:${Math.min(100, (today / full) * 100)}%"></i></div>
+      <p class="sub">${line}</p>
+      ${owing ? `<p class="warn">${plural(owing, 'push-up')} owed from before. Finish by midnight, or you're out until the leader lets you back in.</p>` : ''}
     </header>
-    ${pending?.notes ? '<section class="update"><h2>Update ready</h2><p></p><button class="quiet" id="update">Restart now</button></section>' : ''}
+    ${pending?.notes ? `<section class="update"><h2>Update ready</h2><p>${esc(pending.notes)}</p><button class="secondary" id="update">Restart now</button></section>` : ''}
+    <section>
+      <h2>Challenges</h2>
+      ${mine.length ? `${old ? '<p class="soft">Connect to the internet to see today.</p>' : ''}<ul class="cards">${mine.map(({ g, me }) => `
+        <li><button class="card" data-group="${g.id}"><span class="what"><b>${esc(g.name)}</b>
+          <span class="mine ${old ? '' : latest(me).state} ${!old && latest(me).debt ? 'owes' : ''}">${old ? 'Waiting for today' : standing(me)}</span>
+          ${g.leader === owner && waiting(g).some((m) => m !== me) ? '<span class="mine out">Someone is waiting for you</span>' : ''}</span>${stairs(me.days, 7)}</button></li>`).join('')}</ul>`
+      : '<div class="empty"><p>Do one more push-up every day, with friends keeping count.</p><button class="secondary" id="challenge">Start a challenge</button></div>'}
+    </section>
     <section>
       <h2>Last 7 days: ${plural(week.reduce((sum, d) => sum + d.reps, 0), 'push-up')}</h2>
       <ol class="week">${week.map((d, i) => `
@@ -74,25 +153,39 @@ function home() {
           <span>${i === 6 ? 'Today' : d.date.toLocaleDateString(undefined, { weekday: 'short' })}</span>
         </li>`).join('')}</ol>
     </section>
-    <section>
-      <h2>Sets</h2>
-      ${waiting > 0 ? `<p class="empty waiting">${plural(waiting, 'change')} waiting to back up</p>` : ''}
-      ${sessions.length === 0
-        ? '<p class="empty">Your sets show up here. Prop the phone against a wall, get into position, and it counts for you.</p>'
-        : `<ul class="sets">${[...sessions].reverse().slice(0, 30).map((s) => `
-          <li><b>${s.reps}</b><span>${new Date(s.at).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}<small>${clock(s.seconds)}</small></span>
-          <button class="quiet" data-del="${s.id}" aria-label="Delete set of ${s.reps}">Delete</button></li>`).join('')}</ul>`}
-    </section>`
+    <div class="dock"><button class="primary" id="start">Start push-ups</button></div>`, null, 'home')
 
-  if (pending?.notes) $('.update p').textContent = pending.notes
   on('#update', () => void applyUpdate())
   on('#start', workout)
-  on('#settings', settingsScreen)
+  on('#challenge', groups.list)
+  on('[data-group]', (el) => groups.group(el.dataset.group!))
+}
+
+// ---------- History ----------
+
+function history() {
+  const { sessions, unsent, deleted } = vault!
+  const changes = unsent.length + deleted.length
+  const best = Math.max(0, ...sessions.map((s) => s.reps))
+  const total = sessions.reduce((sum, s) => sum + s.reps, 0)
+  const perDay = repsByDay(sessions)
+  const recent = [...sessions].reverse().slice(0, 60)
+  const byDay = new Map<string, typeof recent>()
+  for (const s of recent) byDay.set(dayKey(s.at), [...(byDay.get(dayKey(s.at)) ?? []), s])
+
+  draw('tab history', `<header class="top"><h1>History</h1></header>
+    <dl class="stats"><div><dt>Push-ups</dt><dd>${total}</dd></div><div><dt>Best set</dt><dd>${best}</dd></div><div><dt>Day streak</dt><dd>${streak(sessions, Date.now())}</dd></div></dl>
+    ${changes > 0 ? `<p class="notice">${plural(changes, 'change')} waiting to back up</p>` : ''}
+    ${sessions.length === 0 ? '<p class="notice">Your sets show up here. Prop the phone against a wall, get into position, and it counts for you.</p>' : ''}
+    ${[...byDay].map(([day, sets]) => `<section><h2><span>${day === dayKey(Date.now()) ? 'Today' : new Date(sets[0].at).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}</span><span>${perDay.get(day)}</span></h2>
+      <ul class="sets">${sets.map((s) => `<li><b>${s.reps}</b><span>${new Date(s.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}<small>${clock(s.seconds)}</small></span>
+        <button class="quiet" data-del="${s.id}" aria-label="Delete set of ${s.reps}">Delete</button></li>`).join('')}</ul></section>`).join('')}`, home, 'history')
+
   on('[data-del]', (el) => {
     // First tap arms the button, second tap deletes.
     if (el.dataset.armed) {
       removeSet(vault!, el.dataset.del!)
-      home()
+      history()
       void backUp()
     } else {
       el.dataset.armed = '1'
@@ -124,13 +217,16 @@ function workout() {
     <div class="gauge" aria-hidden="true"><i></i><u></u></div>
     <p class="count" aria-live="polite">0</p>
     <p class="cue">Starting camera</p>
-    <div class="controls"><span class="time">0:00</span><button class="primary" id="finish">Finish</button></div>`
+    <div class="controls"><span class="time">0:00</span><span class="togo"></span><button class="primary" id="finish">Finish</button></div>`
 
   const counter = new PushupCounter(settings.depth)
   const count = $('.count')
   const cue = $('.cue')
   const marker = $('.gauge i')
   const time = $('.time')
+  const toClear = challengeLeft() // push-ups that finish today's group target, or 0
+  const togo = $('.togo')
+  if (toClear) togo.textContent = `${toClear} to go`
   let startedAt = 0
   let lastRepAt = 0
   let flashUntil = 0
@@ -154,7 +250,8 @@ function workout() {
         lastRepAt = Date.now()
         count.textContent = String(e.count)
         count.animate([{ transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' })
-        speak(String(e.count))
+        if (toClear) togo.textContent = e.count < toClear ? `${toClear - e.count} to go` : 'Challenge done'
+        speak(e.count === toClear ? `${e.count}. Challenge done` : String(e.count))
       } else {
         show('Not counted, go lower')
         flashUntil = t + 1500
@@ -241,9 +338,12 @@ function summary(counted: number, seconds: number) {
     <h1>Set finished</h1>
     <div class="adjust"><button id="less" aria-label="One fewer">&minus;</button><output class="total">${reps}</output><button id="more" aria-label="One more">+</button></div>
     <p class="facts"></p>
+    <p class="verdict"></p>
     <p>Wrong count? Adjust it before saving.</p>
     <div class="actions"><button class="primary" id="save">Save set</button><button class="quiet" id="discard">Discard</button></div>`
+  const toClear = challengeLeft()
   const draw = () => {
+    if (toClear) $('.verdict').textContent = reps >= toClear ? "Clears today's challenge" : `${toClear - reps} more to clear today's challenge`
     $('output').textContent = String(reps)
     const pace = reps > 0 ? `, ${(seconds / reps).toFixed(1)} s per rep` : ''
     $('.facts').textContent = `${clock(seconds)}${pace}${best > 0 && reps > best ? `. New best, up from ${best}` : ''}`
@@ -271,42 +371,37 @@ function settingsScreen() {
       <label><input type="radio" name="${key}" value="${v}" ${String(settings[key]) === v ? 'checked' : ''}/><span>${label}</span></label>`).join('')}</div>
       <small>${help}</small></fieldset>`
 
-  app.className = 'sheet settings'
-  app.innerHTML = `
-    <h1>Settings</h1>
+  const html = `<header class="top"><h1>Settings</h1></header><div class="body">
     <label class="field">Daily goal<input id="goal" type="number" inputmode="numeric" min="1" max="2000" value="${settings.goal}" /></label>
     ${choice('depth', 'How low counts', 'Standard means elbows bent to about a right angle.', [['110', 'Easy'], ['100', 'Standard'], ['90', 'Strict']])}
     ${choice('camera', 'Camera', 'The front camera lets you see your count while you train.', [['user', 'Front'], ['environment', 'Back']])}
     ${choice('voice', 'Voice count', 'Says each rep out loud.', [['true', 'On'], ['false', 'Off']])}
     <div class="account"><span><b>Account</b><small></small></span><button class="quiet" id="signout">Sign out</button></div>
     ${build ? '<div class="account"><span><b>Version</b><small id="version"></small></span><button class="quiet" id="check">Check for updates</button></div>' : ''}
-    <div class="actions"><button class="primary" id="done">Done</button></div>`
+    </div>`
+  draw('tab settings', html, home, 'settings')
   $('.account small').textContent = currentAccount()?.email ?? ''
 
-  const done = () => {
+  const save = () => {
     const picked = (n: string) => $<HTMLInputElement>(`input[name=${n}]:checked`).value
     const goal = Math.round(Number($<HTMLInputElement>('#goal').value))
     settings = {
+      ...settings,
       goal: goal >= 1 ? Math.min(2000, goal) : settings.goal,
       depth: Number(picked('depth')) as Settings['depth'],
       camera: picked('camera') as Settings['camera'],
       voice: picked('voice') === 'true',
     }
     void saveSettings(settings)
-    home()
   }
-  goBack = done
-  on('#done', done)
+  app.querySelectorAll('input').forEach((el) => el.addEventListener('change', save))
   if (build) {
     const label = $('#version')
     const button = $<HTMLButtonElement>('#check')
     label.textContent = buildDate(build).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
     const offerRestart = () => {
       button.textContent = 'Restart to update'
-      button.onclick = () => {
-        done() // keep any settings changed on this screen
-        void applyUpdate()
-      }
+      button.onclick = () => void applyUpdate()
     }
     button.onclick = async () => {
       button.disabled = true
@@ -352,8 +447,7 @@ function backUp(): Promise<void> {
     }
   })().finally(() => {
     backingUp = null
-    // Show new data, unless the person is on another screen or about to confirm a delete.
-    if (vault === v && app.className === 'home' && !app.querySelector('[data-armed]')) home()
+    if (vault === v) void refreshGroups()
     if (vault && vault !== v) void backUp()
   })
   return backingUp
@@ -365,6 +459,8 @@ function useAccount(id: string | null, then: () => void = home) {
   switching = switching.then(async () => {
     vault = id ? await loadVault(id) : null
     owner = id ?? ''
+    board = id ? await loadBoard(id) : null
+    boardProblem = ''
     if (id) linkError = ''
     then()
     void backUp()
@@ -377,15 +473,15 @@ function useAccount(id: string | null, then: () => void = home) {
 async function updateQuietly() {
   const had = pending
   await checkForUpdate().catch((e) => console.warn('Will check for updates later', e))
-  if (pending?.notes && pending !== had && app.className === 'home' && !app.querySelector('[data-armed]')) home()
+  if (pending?.notes && pending !== had) redraw()
 }
 
 /**
- * Switches to a downloaded update while the app is out of sight. Only from the home screen:
+ * Switches to a downloaded update while the app is out of sight. Only from the main tabs:
  * elsewhere there may be an unsaved set, or a sign-in that is open in the browser.
  */
 async function updateInBackground() {
-  const idle = () => pending && document.hidden && app.className === 'home'
+  const idle = () => pending && document.hidden && app.classList.contains('tab')
   if (!idle()) return
   await backingUp
   if (idle()) await applyUpdate()
@@ -400,6 +496,10 @@ document.addEventListener('visibilitychange', () => {
   void updateQuietly()
 })
 addEventListener('online', () => void backUp())
+// Keep up with the others while someone is looking at a group.
+setInterval(() => {
+  if (vault && !document.hidden && (app.classList.contains('groups') || app.classList.contains('group'))) void refreshGroups()
+}, 30_000)
 
 settings = await loadSettings()
 let resetting = false

@@ -96,6 +96,16 @@ export async function startFake(port = 54321, quiet = false) {
       }
       return ok(publicUser(u))
     }
+    const fn = /^\/rest\/v1\/rpc\/(\w+)$/.exec(path)?.[1]
+    if (fn) {
+      const args = Object.entries(body).filter(([k]) => /^\w+$/.test(k))
+      try {
+        const r = await asUser(db, uid, `select public.${fn}(${args.map(([k], i) => `${k} => $${i + 1}`).join(', ')}) as r`, args.map(([, v]) => v))
+        return ok(r.rows[0].r)
+      } catch (e) {
+        return { status: e.code === '42883' ? 404 : 400, body: { code: e.code === '42883' ? 'PGRST202' : e.code, message: e.message } }
+      }
+    }
     if (path === '/rest/v1/push_sets') {
       try {
         if (req.method === 'POST') {
