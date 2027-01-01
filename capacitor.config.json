@@ -1,0 +1,6 @@
+{
+  "appId": "com.pushuptracker.app",
+  "appName": "Pushup Tracker",
+  "webDir": "dist",
+  "backgroundColor": "#1b36c9"
+}
