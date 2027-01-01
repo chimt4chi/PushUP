@@ -46,7 +46,7 @@ Until this is done, the Google button says it is not turned on yet, or shows an 
 
 ## 5. Build
 
-    npm run android
+    npm run apk
 
 Install it over the old app, don't uninstall first: sets already on the phone move into the first
 account that signs in.

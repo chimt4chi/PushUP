@@ -112,3 +112,4 @@ fieldset small { color: var(--soft); font-size: 14px; }
 .account { display: flex; justify-content: space-between; align-items: center; gap: 16px; border-top: 1px solid var(--line); padding-top: 16px; }
 .account small { display: block; color: var(--soft); overflow-wrap: anywhere; }
 .waiting { margin-bottom: 10px; }
+.update p { margin-bottom: 10px; max-width: 48ch; overflow-wrap: anywhere; }

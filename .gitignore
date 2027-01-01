@@ -3,5 +3,6 @@ dist
 public/wasm
 *.log
 *.apk
+*.pem
 .env.local
 .env.*.local

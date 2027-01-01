@@ -12,6 +12,7 @@ import { authScreens } from './auth-screens'
 import { addSet, dayKey, lastSevenDays, loadSettings, loadVault, removeSet, repsByDay, saveSettings, saveVault, streak, type Settings, type Vault } from './store'
 import { sync } from './sync'
 import { CameraTracker, loadModel } from './tracker'
+import { applyUpdate, build, buildDate, checkForUpdate, pending, started } from './updates'
 
 const app = document.querySelector<HTMLElement>('#app')!
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => app.querySelector<T>(sel)!
@@ -64,6 +65,7 @@ function home() {
         <span>${days > 0 ? `${days}-day streak` : 'No streak yet'}</span></p>
       <button class="primary" id="start">Start push-ups</button>
     </header>
+    ${pending?.notes ? '<section class="update"><h2>Update ready</h2><p></p><button class="quiet" id="update">Restart now</button></section>' : ''}
     <section>
       <h2>Last 7 days</h2>
       <ol class="week">${week.map((d, i) => `
@@ -82,6 +84,8 @@ function home() {
           <button class="quiet" data-del="${s.id}" aria-label="Delete set of ${s.reps}">Delete</button></li>`).join('')}</ul>`}
     </section>`
 
+  if (pending?.notes) $('.update p').textContent = pending.notes
+  on('#update', () => void applyUpdate())
   on('#start', workout)
   on('#settings', settingsScreen)
   on('[data-del]', (el) => {
@@ -275,6 +279,7 @@ function settingsScreen() {
     ${choice('camera', 'Camera', 'The front camera lets you see your count while you train.', [['user', 'Front'], ['environment', 'Back']])}
     ${choice('voice', 'Voice count', 'Says each rep out loud.', [['true', 'On'], ['false', 'Off']])}
     <div class="account"><span><b>Account</b><small></small></span><button class="quiet" id="signout">Sign out</button></div>
+    ${build ? '<div class="account"><span><b>Version</b><small id="version"></small></span><button class="quiet" id="check">Check for updates</button></div>' : ''}
     <div class="actions"><button class="primary" id="done">Done</button></div>`
   $('.account small').textContent = currentAccount()?.email ?? ''
 
@@ -292,6 +297,30 @@ function settingsScreen() {
   }
   goBack = done
   on('#done', done)
+  if (build) {
+    const label = $('#version')
+    const button = $<HTMLButtonElement>('#check')
+    label.textContent = buildDate(build).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+    const offerRestart = () => {
+      button.textContent = 'Restart to update'
+      button.onclick = () => {
+        done() // keep any settings changed on this screen
+        void applyUpdate()
+      }
+    }
+    button.onclick = async () => {
+      button.disabled = true
+      button.textContent = 'Checking'
+      const result = await checkForUpdate(true).catch((e) => {
+        console.warn('Update check failed', e)
+        return 'failed' as const
+      })
+      button.disabled = false
+      if (result === 'ready') return offerRestart()
+      button.textContent = result === 'failed' ? 'Could not update. Try again' : 'Up to date'
+    }
+    if (pending) offerRestart()
+  }
   on('#signout', async (el) => {
     (el as HTMLButtonElement).disabled = true
     // Anything that can't be sent now stays on this phone for the next sign-in.
@@ -342,11 +371,33 @@ function useAccount(id: string | null, then: () => void = home) {
   })
 }
 
+// ---------- Updates ----------
+
+/** Looks for an update without bothering anyone. Problems are left for the next check. */
+async function updateQuietly() {
+  const had = pending
+  await checkForUpdate().catch((e) => console.warn('Will check for updates later', e))
+  if (pending?.notes && pending !== had && app.className === 'home' && !app.querySelector('[data-armed]')) home()
+}
+
+/**
+ * Switches to a downloaded update while the app is out of sight. Only from the home screen:
+ * elsewhere there may be an unsaved set, or a sign-in that is open in the browser.
+ */
+async function updateInBackground() {
+  const idle = () => pending && document.hidden && app.className === 'home'
+  if (!idle()) return
+  await backingUp
+  if (idle()) await applyUpdate()
+}
+
 // ---------- Boot ----------
 
 App.addListener('backButton', () => (goBack ? goBack() : App.exitApp())).catch(() => {})
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) void backUp()
+  if (document.hidden) return void updateInBackground()
+  void backUp()
+  void updateQuietly()
 })
 addEventListener('online', () => void backUp())
 
@@ -374,4 +425,6 @@ const account = await startAuth({
   },
 })
 useAccount(account?.id ?? null)
+// Reached only if the first screen was drawn. Otherwise the phone rolls this update back.
+void switching.then(started).then(updateQuietly)
 loadModel().catch(() => {}) // warm up, so the first set starts quickly

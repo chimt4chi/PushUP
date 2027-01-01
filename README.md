@@ -26,15 +26,12 @@ Options: `&bottom=125` (elbow angle at the lowest point), `&period=1100` (ms per
 
 ## Android
 
-Needs JDK 21 and the Android SDK. With a phone connected and USB debugging on:
+Needs JDK 21 and the Android SDK. Then:
 
-    npm run android
+    npm run apk
 
-The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
-
-If Gradle fails with "Unable to establish loopback connection", set this first (PowerShell):
-
-    $env:JAVA_TOOL_OPTIONS = "-Djdk.net.unixdomain.tmpdir=C:/Users/Public"
+The APK is copied to `pushup-tracker.apk`. To update phones without a new APK, see
+[docs/updates.md](docs/updates.md).
 
 ## Code
 
@@ -44,6 +41,8 @@ If Gradle fails with "Unable to establish loopback connection", set this first (
 - `src/store.ts` sets on the phone, settings, streaks
 - `src/auth.ts`, `src/auth-screens.ts` sign-in
 - `src/sync.ts` sends and fetches sets
+- `src/updates.ts` finds and installs updates
+- `scripts/publish.mjs` sends an update to phones
 - `supabase/migrations` database table and access rules
 - `src/main.ts` screens
 

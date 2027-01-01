@@ -2,5 +2,13 @@
   "appId": "com.pushuptracker.app",
   "appName": "Pushup Tracker",
   "webDir": "dist",
-  "backgroundColor": "#1b36c9"
+  "backgroundColor": "#1b36c9",
+  "plugins": {
+    "LiveUpdate": {
+      "autoBlockRolledBackBundles": true,
+      "autoDeleteBundles": true,
+      "readyTimeout": 15000,
+      "publicKey": "-----BEGIN PUBLIC KEY-----MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA2GEwH5HiodmDmMCwWbbsWksdVIEeMbHDtMmnI9Bnfuz6YYa47+Ib2hP+hJXC1LKfS5TaVHIO8QSmrzf8Z3J7kstR1ym32vKcpbFhV7ceK1AfTn73K9ynYZ6IX1Hy8WQRz3KI8GmdQnuJJVtZmq6KykrU1Gbt65Q4QZW3MCT5Z//pWISMxQwMCxi7yct5h4M0g+Pc1HgcYWfdTGxEe0yD8X5gCVv2cJ8P/k/29llRTDX7W/7CgoIwU2pDdE5dWTAxA71gQGt2J23KGlJYuIAJyr1Ig54yhJRC2YbrWPnsnuN2AfkIUBfXacwCfQLdubzg9W62wgnrpD9iDkuuyxe9PCg1YxAFeWAzRR1nwxK/YfThopaUoIMt6pWpNv2mgYIu7RT623vNSNVZ8bJ81QAjWV5hXw/5Elyh1ECJ2KiW1rNROs+d3kKG1VjD7ai+fZfy1JsAUOWQuKyfm11/8Sz374Om4pAJMB4GmcgMfSYsgkDfPhIe0uKf248hLfvTppQjAgMBAAE=-----END PUBLIC KEY-----"
+    }
+  }
 }

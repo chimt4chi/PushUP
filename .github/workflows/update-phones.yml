@@ -1,0 +1,38 @@
+# Every push to master goes to all phones as a silent update.
+# To show a message with it, use "Run workflow" on the Actions tab and fill in the notes.
+# Needs the repository secrets listed in docs/updates.md.
+name: Update phones
+
+on:
+  push:
+    branches: [master]
+    paths-ignore: ['**.md', 'docs/**', 'supabase/**']
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: What changed (leave empty for a silent update)
+        required: false
+
+permissions:
+  contents: read
+
+concurrency: update-phones
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run ota
+        env:
+          OTA_NOTES: ${{ inputs.notes }}
+          OTA_PRIVATE_KEY: ${{ secrets.OTA_PRIVATE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}

@@ -76,7 +76,11 @@ export async function startAuth(h: Handlers): Promise<Account | null> {
     }
     await App.addListener('appUrlOpen', (e) => void open(e.url))
     const launch = await App.getLaunchUrl()
-    if (launch?.url) void open(launch.url)
+    // After an update restarts the screen, Android still reports the link that first opened the app.
+    if (launch?.url && launch.url !== localStorage.getItem('launch-link')) {
+      localStorage.setItem('launch-link', launch.url)
+      void open(launch.url)
+    }
   } else {
     const q = new URLSearchParams(location.search)
     if (q.get('error')) queueMicrotask(() => h.onLinkError(linkProblem(q)))
