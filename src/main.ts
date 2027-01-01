@@ -6,6 +6,7 @@ import '@fontsource/barlow/latin-600.css'
 import '@fontsource/barlow-condensed/latin-600.css'
 import '@fontsource/barlow-condensed/latin-700.css'
 import './style.css'
+import { setTheme } from './theme'
 import { groupScreens, standing } from './group-screens'
 import { call, fetchBoard, latest, left, loadBoard, outdated, waiting, withLocal, type Board } from './groups'
 import { PushupCounter, type Cue } from './counter'
@@ -15,7 +16,7 @@ import { addSet, dayKey, lastSevenDays, loadSettings, loadVault, removeSet, reps
 import { sync } from './sync'
 import { CameraTracker, loadModel } from './tracker'
 import { esc, ICONS, plural, stairs, tabs, type Tab } from './ui'
-import { applyUpdate, build, buildDate, checkForUpdate, pending, started } from './updates'
+import { applyUpdate, build, buildDate, checkForUpdate, pending, started, updateFirst } from './updates'
 
 const app = document.querySelector<HTMLElement>('#app')!
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => app.querySelector<T>(sel)!
@@ -128,7 +129,7 @@ function home() {
 
   draw('tab home', `
     <header class="mat">
-      <div class="bar"><h1>Today</h1><span>${days > 0 ? `${days}-day streak` : 'No streak yet'}</span></div>
+      <div class="bar"><h1>Today</h1><span class="tag">${days > 0 ? `${days}-day streak` : 'No streak yet'}</span></div>
       <p class="total">${today}</p>
       <div class="tape" role="progressbar" aria-label="Today" aria-valuemin="0" aria-valuemax="${full}" aria-valuenow="${Math.min(today, full)}"><i style="width:${Math.min(100, (today / full) * 100)}%"></i></div>
       <p class="sub">${line}</p>
@@ -171,8 +172,8 @@ function history() {
   const byDay = new Map<string, typeof recent>()
   for (const s of recent) byDay.set(dayKey(s.at), [...(byDay.get(dayKey(s.at)) ?? []), s])
 
-  draw('tab history', `<header class="top"><h1>History</h1></header>
-    <dl class="stats"><div><dt>Push-ups</dt><dd>${total}</dd></div><div><dt>Best set</dt><dd>${best}</dd></div><div><dt>Day streak</dt><dd>${streak(sessions, Date.now())}</dd></div></dl>
+  draw('tab history', `<header class="mat"><div class="bar"><h1>History</h1></div>
+    <dl class="stats"><div><dt>Push-ups</dt><dd>${total}</dd></div><div><dt>Best set</dt><dd>${best}</dd></div><div><dt>Day streak</dt><dd>${streak(sessions, Date.now())}</dd></div></dl></header>
     ${changes > 0 ? `<p class="notice">${plural(changes, 'change')} waiting to back up</p>` : ''}
     ${sessions.length === 0 ? '<p class="notice">Your sets show up here. Prop the phone against a wall, get into position, and it counts for you.</p>' : ''}
     ${[...byDay].map(([day, sets]) => `<section><h2><span>${day === dayKey(Date.now()) ? 'Today' : new Date(sets[0].at).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}</span><span>${perDay.get(day)}</span></h2>
@@ -369,17 +370,23 @@ function settingsScreen() {
       <label><input type="radio" name="${key}" value="${v}" ${String(settings[key]) === v ? 'checked' : ''}/><span>${label}</span></label>`).join('')}</div>
       <small>${help}</small></fieldset>`
 
-  const html = `<header class="top"><h1>Settings</h1></header><div class="body">
+  const html = `<header class="mat"><h1 class="lead">Settings</h1></header>
+    <section>
     <label class="field">Daily goal<input id="goal" type="number" inputmode="numeric" min="1" max="2000" value="${settings.goal}" /></label>
     ${choice('depth', 'How low counts', 'Standard means elbows bent to about a right angle.', [['110', 'Easy'], ['100', 'Standard'], ['90', 'Strict']])}
+    </section><section>
     ${choice('camera', 'Camera', 'The front camera lets you see your count while you train.', [['user', 'Front'], ['environment', 'Back']])}
     ${choice('voice', 'Voice count', 'Says each rep out loud.', [['true', 'On'], ['false', 'Off']])}
+    </section><section>
+    ${choice('theme', 'Appearance', 'Auto matches your phone.', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']])}
+    </section><section>
     <form id="naming"><label>Your name<input id="name" maxlength="30" autocomplete="name" required value="${esc(board?.name ?? '')}" /></label>
       <button class="secondary" hidden>Save name</button><small class="soft" role="status">Shown in all your groups.</small></form>
+    </section><section>
     <div class="account"><span><b>Feedback</b><small>Report a problem or suggest something</small></span><button class="quiet" id="feedback" aria-label="Send feedback">Write</button></div>
     <div class="account"><span><b>Account</b><small id="email"></small></span><button class="quiet" id="signout">Sign out</button></div>
     ${build ? '<div class="account"><span><b>Version</b><small id="version"></small></span><button class="quiet" id="check">Check for updates</button></div>' : ''}
-    </div>`
+    </section>`
   draw('tab settings', html, home, 'settings')
   $('#email').textContent = currentAccount()?.email ?? ''
   on('#feedback', feedback)
@@ -392,7 +399,9 @@ function settingsScreen() {
       depth: Number(picked('depth')) as Settings['depth'],
       camera: picked('camera') as Settings['camera'],
       voice: picked('voice') === 'true',
+      theme: picked('theme') as Settings['theme'],
     }
+    setTheme(settings.theme)
     void saveSettings(settings)
   }
   app.querySelectorAll('input:not(#name)').forEach((el) => el.addEventListener('change', save))
@@ -551,7 +560,18 @@ setInterval(() => {
   if (vault && !document.hidden && (app.classList.contains('groups') || app.classList.contains('group'))) void refreshGroups()
 }, 30_000)
 
+// Before anything else, so a fix arrives even if the rest of the app is broken.
+app.className = 'opening'
+app.innerHTML = '<h1>Pushup Tracker</h1><p role="status">Checking for updates</p>'
+await updateFirst((release, skip) => {
+  app.innerHTML = `<h1>Updating</h1>${release.notes ? `<p>${esc(release.notes)}</p>` : ''}
+    <p role="status">Downloading the new version. The app restarts by itself.</p><i class="busy" aria-hidden="true"></i>
+    <button class="quiet" id="skip">Not now</button>`
+  on('#skip', skip)
+})
+
 settings = await loadSettings()
+setTheme(settings.theme)
 let resetting = false
 const account = await startAuth({
   onAccount: (a) => {

@@ -18,6 +18,8 @@ export interface Release {
 
 const CHECK_EVERY_MS = 15 * 60_000
 const WIFI_ONLY_MS = 3 * 86_400_000
+/** How long opening the app may wait to hear whether there is an update. */
+const FIRST_CHECK_MS = 4000
 
 const bytes = (base64: string) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
 
@@ -45,16 +47,17 @@ let running: Promise<CheckResult> | null = null
 /**
  * Looks for a newer update and downloads it. It is used from the next start of the app.
  * `asked` is true when the person tapped the button: check now, and use mobile data if needed.
+ * `found` runs before a download starts.
  */
-export function checkForUpdate(asked = false): Promise<CheckResult> {
+export function checkForUpdate(asked = false, found?: (r: Release) => Promise<void>): Promise<CheckResult> {
   if (running) return asked ? running.then(() => checkForUpdate(true)) : running
   if (!Capacitor.isNativePlatform() || !build) return Promise.resolve('current')
   if (!asked && Date.now() - lastCheck < CHECK_EVERY_MS) return Promise.resolve(pending ? 'ready' : 'current')
-  running = check(asked).finally(() => (running = null))
+  running = check(asked, found).finally(() => (running = null))
   return running
 }
 
-async function check(asked: boolean): Promise<CheckResult> {
+async function check(asked: boolean, found?: (r: Release) => Promise<void>): Promise<CheckResult> {
   const { version } = await App.getInfo()
   const folder = `${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/app-updates/${version}`
   const res = await fetch(`${folder}/latest.json?t=${Date.now()}`)
@@ -77,6 +80,7 @@ async function check(asked: boolean): Promise<CheckResult> {
       lastCheck = 0 // look again as soon as the app is reopened
       return 'wifi'
     }
+    await found?.(release)
     if (!(await LiveUpdate.getDownloadedBundles()).bundleIds.includes(bundleId)) {
       await LiveUpdate.downloadBundle({ bundleId, url: `${folder}/${bundleId}.zip`, signature: release.zipSignature })
     }
@@ -87,9 +91,42 @@ async function check(asked: boolean): Promise<CheckResult> {
 }
 
 /** Tells the plugin this copy started properly. Without it, the phone goes back to the installed version. */
-export async function started() {
-  if (Capacitor.isNativePlatform()) await LiveUpdate.ready()
-}
+export const started = () => (ready ??= Capacitor.isNativePlatform() ? LiveUpdate.ready().then(() => {}) : Promise.resolve())
+let ready: Promise<void> | null = null // once only, as it also deletes downloads that aren't in use yet
 
 /** Restarts the app's screen into the downloaded update. */
 export const applyUpdate = () => LiveUpdate.reload()
+
+const TRIED = 'update-tried'
+
+/**
+ * The first thing the app does: looks for an update, and if there is one, downloads it and restarts into it.
+ * Returns when the app should open as it is: no update, no internet, no answer in time, or the person skipped it.
+ * A skipped or slow download carries on, and is used later. `show` is called when a download starts.
+ */
+export async function updateFirst(show: (r: Release, skip: () => void) => void): Promise<void> {
+  if (!Capacitor.isNativePlatform() || !build) return
+  let waiting = true
+  let skip = () => {}
+  const skipped = new Promise<void>((ok) => (skip = ok))
+  const timer = setTimeout(skip, FIRST_CHECK_MS)
+  try {
+    const result = await Promise.race([skipped, checkForUpdate(false, async (r) => {
+      clearTimeout(timer)
+      // Stops the countdown that undoes a version which doesn't start, as a download can take longer.
+      // The new version gets its own countdown. This also lets a broken version fetch its own fix.
+      await started()
+      if (waiting) show(r, skip)
+    })])
+    // Restart into each update only once, so a phone that can't switch to it isn't stuck restarting.
+    if (result !== 'ready' || localStorage.getItem(TRIED) === String(pending!.build)) return
+    localStorage.setItem(TRIED, String(pending!.build))
+    await applyUpdate()
+    await new Promise((ok) => setTimeout(ok, 5000)) // the restart ends this copy of the app
+  } catch (e) {
+    console.warn('Will check for updates later', e)
+  } finally {
+    waiting = false
+    clearTimeout(timer)
+  }
+}

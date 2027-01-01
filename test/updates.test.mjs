@@ -18,8 +18,14 @@ vi.mock('@capawesome/capacitor-live-update', () => ({
     getNextBundle: async () => ({ bundleId: phone.next }),
     getBlockedBundles: async () => ({ bundleIds: phone.blocked }),
     getDownloadedBundles: async () => ({ bundleIds: phone.downloads.map((d) => d.bundleId) }),
-    downloadBundle: async (d) => void phone.downloads.push(d),
+    downloadBundle: async (d) => {
+      phone.log.push('download')
+      await phone.slow
+      phone.downloads.push(d)
+    },
     setNextBundle: async ({ bundleId }) => void (phone.next = bundleId),
+    ready: async () => void phone.log.push('ready'),
+    reload: async () => void phone.log.push('reload'),
   },
 }))
 
@@ -47,7 +53,9 @@ let updates
 beforeEach(async () => {
   stored = new Map()
   bucket = null
-  Object.assign(phone, { version: '1.1', next: null, blocked: [], downloads: [] })
+  Object.assign(phone, { version: '1.1', next: null, blocked: [], downloads: [], log: [], slow: null })
+  const kept = new Map()
+  vi.stubGlobal('localStorage', { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) })
   vi.stubEnv('VITE_BUILD', String(stamp(48 * HOUR)))
   vi.stubEnv('VITE_SUPABASE_URL', 'https://x')
   vi.stubGlobal('fetch', fetchStored)
@@ -129,6 +137,66 @@ test('checks at most every 15 minutes and does not download twice', async () => 
   vi.stubGlobal('fetch', seen)
   expect(await updates.checkForUpdate()).toBe('ready')
   expect(seen).not.toHaveBeenCalled()
+})
+
+// Opening the app. Skips the real waiting, such as the pause after a restart.
+const open = async (show = () => phone.log.push('show')) => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  let opened = false
+  const done = updates.updateFirst(show).then(() => (opened = true))
+  for (let i = 0; i < 400 && !opened; i++) {
+    await new Promise((ok) => setImmediate(ok))
+    await vi.advanceTimersByTimeAsync(50)
+  }
+  vi.useRealTimers()
+  expect(opened).toBe(true)
+  await done
+}
+
+test('opening the app updates it first, and stops the undo countdown before downloading', async () => {
+  await put({ notes: 'Faster' })
+  await open((r) => phone.log.push(r.notes))
+  expect(phone.log).toEqual(['ready', 'Faster', 'download', 'reload'])
+})
+
+test('a phone that cannot switch to an update does not keep restarting', async () => {
+  await put()
+  await open()
+  const kept = globalThis.localStorage
+  vi.resetModules() // the app starts again, still on the old version
+  updates = await import('../src/updates.ts')
+  vi.stubGlobal('localStorage', kept)
+  await open()
+  expect(phone.log.filter((l) => l === 'reload')).toHaveLength(1)
+})
+
+test('the app opens as it is with no update, no internet, no answer, or on mobile data', async () => {
+  await open()
+  vi.stubGlobal('fetch', async () => { throw new TypeError('offline') })
+  await open()
+  await put()
+  vi.stubGlobal('navigator', { connection: { type: 'cellular' } })
+  vi.stubGlobal('fetch', fetchStored)
+  vi.resetModules()
+  updates = await import('../src/updates.ts')
+  await open()
+  vi.stubGlobal('fetch', () => new Promise(() => {}))
+  vi.resetModules()
+  updates = await import('../src/updates.ts')
+  await open()
+  expect(phone.log).toEqual([])
+})
+
+test('"Not now" opens the app, and the download is kept for later', async () => {
+  await put()
+  let arrive
+  phone.slow = new Promise((ok) => (arrive = ok))
+  await open((_, skip) => skip())
+  expect(phone.log).toEqual(['ready', 'download'])
+  arrive()
+  expect(await updates.checkForUpdate()).toBe('ready')
+  expect(phone.log).not.toContain('reload')
+  expect(phone.next).toBe(String(updates.pending.build))
 })
 
 test('publishing keeps the five newest and refuses a mismatched key', async () => {

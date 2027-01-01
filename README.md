@@ -42,6 +42,7 @@ The APK is copied to `pushup-tracker.apk`. To update phones without a new APK, s
 - `src/auth.ts`, `src/auth-screens.ts` sign-in
 - `src/sync.ts` sends and fetches sets
 - `src/updates.ts` finds and installs updates
+- `src/theme.ts` light and dark mode
 - `scripts/publish.mjs` sends an update to phones
 - `supabase/migrations` database table and access rules
 - `site/` landing page and admin page, hosted on Vercel. See `docs/admin.md`

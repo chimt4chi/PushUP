@@ -40,12 +40,17 @@ export function groupScreens(h: Host) {
     const board = h.board()
     const groups = board?.groups ?? []
     const buttons = '<div class="pair"><button class="primary" id="create">Create a group</button><button class="secondary" id="join">Join with a code</button></div>'
-    h.draw('tab groups', `<header class="top"><h1>Groups</h1></header>
+    const old = !!board && outdated(board)
+    const mine = groups.map((g) => latest(g.members.find((m) => m.id === h.uid())!))
+    const toGo = Math.max(0, ...mine.filter((d) => d.state === 'open').map(left))
+    const top = !groups.length ? '' : old ? '<p class="lead">Your groups</p><p>Connect to the internet to see today.</p>'
+      : toGo ? `<p class="lead">${toGo} to go</p><p>${groups.length > 1 ? 'The same push-ups count in every group.' : 'Finish before midnight.'}</p>`
+      : mine.some((d) => d.state === 'out') ? '<p class="lead">You are out</p><p>Open the group to see who can let you back in.</p>'
+      : '<p class="lead">Done for today</p><p>See you tomorrow for one more.</p>'
+    h.draw('tab groups', `<header class="mat"><div class="bar"><h1>Groups</h1></div>${top || `<p class="lead">Do one more every day, together</p>${stairs([], 10)}`}</header>
       ${h.problem() ? `<p class="notice">${esc(h.problem())}</p>` : ''}
-      ${groups.length && outdated(board!) ? '<p class="notice">Connect to the internet to see today.</p>' : ''}
-      ${groups.length ? `<ul class="cards">${groups.map((g) => card(g, outdated(board!))).join('')}</ul>${buttons}` : board || h.problem() ? `
-        <section class="pitch">${stairs([], 10)}
-          <h2>Do one more every day, together</h2>
+      ${groups.length ? `<ul class="crews">${groups.map((g) => card(g, old)).join('')}</ul>${buttons.replace('primary', 'secondary')}` : board || h.problem() ? `
+        <section class="pitch">
           <p>Day 1 is easy. Each day adds one push-up. Miss a day and you owe it tomorrow. Miss again and only the group leader can let you back in.</p>
           ${buttons}</section>` : '<p class="notice">Loading your groups</p>'}`, h.home, 'groups')
     on('#create', () => form('create'))
@@ -56,13 +61,24 @@ export function groupScreens(h: Host) {
   function card(g: Group, old: boolean) {
     const me = g.members.find((m) => m.id === h.uid())!
     const out = g.leader === h.uid() ? waiting(g).filter((m) => m !== me) : []
-    const done = g.members.filter((m) => latest(m).state === 'done').length
-    if (old) return `<li><button class="card" data-group="${g.id}"><span class="what"><b>${esc(g.name)}</b><span>Waiting for today</span></span>${stairs(me.days, 7)}</button></li>`
-    return `<li><button class="card" data-group="${g.id}"><span class="what"><b>${esc(g.name)}</b>
-      <span>${g.members.length === 1 ? 'Only you so far' : `${done} of ${g.members.length} done today`}</span>
-      <span class="mine ${latest(me).state} ${latest(me).debt ? 'owes' : ''}">You: ${standing(me)}</span>
-      ${out.length ? `<span class="mine out">${out.length === 1 ? `${esc(out[0].name)} is` : `${out.length} people are`} waiting for you</span>` : ''}
-      </span>${stairs(me.days, 7)}</button></li>`
+    const others = g.members.filter((m) => m !== me).sort((a, b) => b.run - a.run || b.total - a.total)
+    const shown = [me, ...others].slice(0, 4)
+    const more = g.members.length - shown.length
+    return `<li><button class="crew" data-group="${g.id}">
+      <span class="row"><b>${esc(g.name)}</b><span class="tag">${old ? 'Waiting for today' : `Day ${latest(me).target - g.start + 1}`}</span></span>
+      ${stairs(me.days)}
+      ${old ? '' : shown.map((m) => mate(m, m === me)).join('')}
+      ${more > 0 && !old ? `<span class="soft">and ${more} more</span>` : ''}
+      ${g.members.length === 1 ? '<span class="soft">Only you so far. Open the group to invite someone.</span>' : ''}
+      ${out.length && !old ? `<span class="mine out">${out.length === 1 ? `${esc(out[0].name)} is` : `${out.length} people are`} waiting for you</span>` : ''}
+      </button></li>`
+  }
+
+  /** One person's day: name, how far along, and where they stand. */
+  function mate(m: Member, me: boolean) {
+    const d = latest(m)
+    return `<span class="mate"><span class="row"><span>${me ? 'You' : esc(m.name)}</span><span class="mine ${d.state} ${d.debt ? 'owes' : ''}">${standing(m)}</span></span>
+      <span class="track ${d.state}"><i style="width:${Math.min(100, (d.done / due(d)) * 100)}%"></i></span></span>`
   }
 
   // ---------- One group ----------
@@ -101,7 +117,7 @@ export function groupScreens(h: Host) {
       <section><h2>${plural(g.members.length, 'member')}${old ? ', as last seen' : ''}</h2><ul class="members">${ranked.map((m) => row(g, m, leads)).join('')}</ul></section>
       <section class="invite"><h2>Invite someone</h2><p>They tap Groups, then Join with a code.</p>
         <div><output>${codeText(g.code)}</output><button class="secondary" id="copy">Copy invite</button></div></section>
-      <section><button class="quiet danger" id="leave">Leave group</button></section>`, list)
+      <section class="plain"><button class="quiet danger" id="leave">Leave group</button></section>`, list)
 
     on('#back', list)
     app.querySelectorAll<HTMLDetailsElement>('details').forEach((el) => el.addEventListener('toggle', () => {

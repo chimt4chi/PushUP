@@ -41,11 +41,15 @@ these under **Settings > Secrets and variables > Actions**:
 
 ## What happens on the phone
 
-- The app looks for an update when it opens and when you return to it, at most every 15 minutes.
-  **Settings > Check for updates** looks right away.
-- It downloads about 9 MB in the background. On mobile data it waits for Wi-Fi for up to 3 days, unless
+- Opening the app looks for an update before anything else. If there is one, it downloads it, shows your
+  message if you wrote one, and restarts into it. "Not now" opens the app and leaves the download running.
+  With no internet, or no answer within 4 seconds, the app opens as it is.
+- It also looks when you return to the app, at most every 15 minutes. **Settings > Check for updates** looks
+  right away.
+- An update is about 9 MB. On mobile data it waits for Wi-Fi for up to 3 days, unless
   you tap the button.
-- It switches over when you leave the app from the home screen, or at the next start. Never during a set.
+- An update found later switches over when you leave the app from the home screen, or at the next start.
+  Never during a set.
 - If the new version does not start within 15 seconds, the phone goes back to the version in its APK and
   skips that update. Publish a fixed one to move it forward again.
 - Supabase's free plan includes a limited amount of downloads each month. At 9 MB per phone per update,
