@@ -3,6 +3,7 @@ dist
 public/wasm
 *.log
 *.apk
+!site/public/pushup-tracker.apk
 *.pem
 .env.local
 .env.*.local

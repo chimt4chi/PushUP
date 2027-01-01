@@ -6,7 +6,7 @@ name: Update phones
 on:
   push:
     branches: [master]
-    paths-ignore: ['**.md', 'docs/**', 'supabase/**', 'site/**', '.github/workflows/website.yml']
+    paths-ignore: ['**.md', 'docs/**', 'supabase/**', 'site/**', '.github/workflows/website.yml', 'vercel.json']
   workflow_dispatch:
     inputs:
       notes:

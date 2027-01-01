@@ -1,9 +1,7 @@
 # Website and admin page
 
-- Landing page: https://chimt4chi.github.io/PushUP/
-- Admin page: https://chimt4chi.github.io/PushUP/admin/
-
-Both are in `site/`. `.github/workflows/website.yml` publishes them on every push to `master` that changes them.
+The landing page is at `/` and the admin page at `/admin/`. Both are in `site/`. Vercel builds them with the
+settings in `vercel.json` and publishes them on every push to `master`.
 
 ## Set up once
 
@@ -15,11 +13,13 @@ Both are in `site/`. `.github/workflows/website.yml` publishes them on every pus
    ```
 
    It should say 1 row was added. If not, that email has no account yet.
-3. On GitHub, open **Settings > Pages** and set **Source** to **GitHub Actions**.
-4. To sign in to the admin page with Google, add `https://chimt4chi.github.io/PushUP/admin/` in Supabase under
+3. On https://vercel.com/new, import the GitHub repository. Leave the build settings alone. Under **Environment
+   Variables**, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` with the values from `.env.local`. Add only
+   those two: anything else in that file is private. Then click **Deploy**.
+4. To sign in to the admin page with Google, add `https://<your-site>.vercel.app/admin/` in Supabase under
    **Authentication > URL Configuration > Redirect URLs**. Email and password work without this.
-5. For the download button, create a release on GitHub (**Releases > Draft a new release**), attach
-   `pushup-tracker.apk` with exactly that name, and publish it. The button always uses the latest release.
+
+The download button serves `site/public/pushup-tracker.apk`. `npm run apk` updates that copy.
 
 ## Who can use it
 

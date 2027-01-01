@@ -12,4 +12,5 @@ run('npx cap sync android')
 const version = recordNative()
 run(`${windows ? '.\\gradlew.bat' : './gradlew'} assembleDebug`, 'android')
 copyFileSync('android/app/build/outputs/apk/debug/app-debug.apk', 'pushup-tracker.apk')
-console.log(`\npushup-tracker.apk is ready (version ${version}). Commit native-versions.json if it changed.`)
+copyFileSync('pushup-tracker.apk', 'site/public/pushup-tracker.apk') // the website's download button
+console.log(`\npushup-tracker.apk is ready (version ${version}). Commit native-versions.json and site/public/pushup-tracker.apk.`)
