@@ -71,3 +71,14 @@ b { font-weight: 600; }
   .days { height: 180px; }
 }
 @media (prefers-reduced-motion: reduce) { .climb i { animation: none; } .days i { transition: none; } }
+
+footer { padding-block: 32px; }
+footer a, .policy a { color: var(--mat); font-weight: 600; }
+.top { background: var(--mat); padding-block: 22px; }
+.top a { color: #fff; font-weight: 600; text-decoration: none; }
+.top :focus-visible { outline-color: #fff; }
+.policy { padding-block: 64px 96px; }
+.policy h1 { font-size: clamp(48px, 7vw, 76px); margin-bottom: 20px; }
+.policy h2 { font-size: 34px; margin: 48px 0 12px; }
+.policy p + p, .policy ul + p { margin-top: 16px; }
+.policy ul { max-width: 34em; padding-left: 20px; display: grid; gap: 10px; }
