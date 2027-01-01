@@ -22,7 +22,7 @@ export async function call<T = void>(db: SupabaseClient, fn: string, args: Recor
   if (!error) return data as T
   console.warn(fn, error)
   if (error.code === 'P0001') throw new Error(error.message) // written for people, in the migration
-  if (error.code === 'PGRST202') throw new Error('Groups are not switched on yet. Run the groups migration in Supabase.')
+  if (error.code === 'PGRST202') throw new Error('This is not switched on yet. Run the newest migration in Supabase.')
   if (!error.code) throw new Error('Cannot reach the server. Check your internet connection.')
   throw new Error('Something went wrong. Try again.')
 }

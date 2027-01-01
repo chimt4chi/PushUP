@@ -19,7 +19,7 @@ html, body { min-height: 100%; }
 body { background: var(--floor); color: var(--ink); font: 400 16px/1.45 Barlow, sans-serif; }
 #app { min-height: 100dvh; }
 ol, ul { list-style: none; }
-button, input { font: inherit; color: inherit; }
+button, input, textarea { font: inherit; color: inherit; }
 button { border: 0; background: none; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--tape); outline-offset: 3px; }
 h1, h2 { font-weight: 600; }
@@ -192,7 +192,8 @@ fieldset small { color: var(--soft); font-size: 14px; }
 /* Text fields */
 form label { display: grid; gap: 6px; font-weight: 600; }
 form input { height: 54px; padding: 0 14px; border: 2px solid var(--line); border-radius: 6px; background: #fff; font-weight: 400; font-size: 17px; width: 100%; }
-form input:focus { outline: none; border-color: var(--mat); }
+form textarea { padding: 12px 14px; border: 2px solid var(--line); border-radius: 6px; background: #fff; font-weight: 400; font-size: 17px; width: 100%; resize: vertical; }
+form input:focus, form textarea:focus { outline: none; border-color: var(--mat); }
 form .code { font: 600 30px var(--num); letter-spacing: .14em; }
 
 /* Sign-in */

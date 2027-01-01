@@ -66,3 +66,4 @@ dialog .tools { justify-content: flex-end; }
   td.tools { display: flex; margin-top: 8px; }
   td.tools button { margin: 0; }
 }
+.message { white-space: pre-wrap; min-width: 16em; }

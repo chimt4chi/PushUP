@@ -14,7 +14,7 @@ import { authScreens } from './auth-screens'
 import { addSet, dayKey, lastSevenDays, loadSettings, loadVault, removeSet, repsByDay, saveSettings, saveVault, streak, type Settings, type Vault } from './store'
 import { sync } from './sync'
 import { CameraTracker, loadModel } from './tracker'
-import { esc, plural, stairs, tabs, type Tab } from './ui'
+import { esc, ICONS, plural, stairs, tabs, type Tab } from './ui'
 import { applyUpdate, build, buildDate, checkForUpdate, pending, started } from './updates'
 
 const app = document.querySelector<HTMLElement>('#app')!
@@ -376,11 +376,13 @@ function settingsScreen() {
     ${choice('voice', 'Voice count', 'Says each rep out loud.', [['true', 'On'], ['false', 'Off']])}
     <form id="naming"><label>Your name<input id="name" maxlength="30" autocomplete="name" required value="${esc(board?.name ?? '')}" /></label>
       <button class="secondary" hidden>Save name</button><small class="soft" role="status">Shown in all your groups.</small></form>
-    <div class="account"><span><b>Account</b><small></small></span><button class="quiet" id="signout">Sign out</button></div>
+    <div class="account"><span><b>Feedback</b><small>Report a problem or suggest something</small></span><button class="quiet" id="feedback" aria-label="Send feedback">Write</button></div>
+    <div class="account"><span><b>Account</b><small id="email"></small></span><button class="quiet" id="signout">Sign out</button></div>
     ${build ? '<div class="account"><span><b>Version</b><small id="version"></small></span><button class="quiet" id="check">Check for updates</button></div>' : ''}
     </div>`
   draw('tab settings', html, home, 'settings')
-  $('.account small').textContent = currentAccount()?.email ?? ''
+  $('#email').textContent = currentAccount()?.email ?? ''
+  on('#feedback', feedback)
 
   const save = () => {
     const picked = (n: string) => $<HTMLInputElement>(`input[name=${n}]:checked`).value
@@ -442,6 +444,33 @@ function settingsScreen() {
     // Anything that can't be sent now stays on this phone for the next sign-in.
     await Promise.race([backUp(), new Promise((ok) => setTimeout(ok, 4000))])
     await signOut()
+  })
+}
+
+// ---------- Feedback ----------
+
+function feedback() {
+  const email = currentAccount()?.email
+  draw('sheet', `<div class="bar"><button class="icon" id="back" aria-label="Back to settings">${ICONS.back}</button><h1>Send feedback</h1></div>
+    <form><label>What went wrong, or what would make the app better?<textarea name="message" rows="6" maxlength="2000" required></textarea></label>
+      <p class="soft">${email ? `If we reply, it will be to ${esc(email)}.` : ''}</p>
+      <p class="error" role="alert"></p>
+      <button class="primary">Send feedback</button></form>`, settingsScreen)
+  on('#back', settingsScreen)
+  const form = $<HTMLFormElement>('form')
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault()
+    const button = $<HTMLButtonElement>('.primary')
+    button.disabled = true
+    $('.error').textContent = ''
+    try {
+      await call(supabase, 'send_feedback', { message: $<HTMLTextAreaElement>('textarea').value, reply_to: null })
+      if (form.isConnected) form.innerHTML = '<p role="status">Thank you. Your feedback was sent.</p>'
+    } catch (err) {
+      if (!form.isConnected) return
+      button.disabled = false
+      $('.error').textContent = (err as Error).message
+    }
   })
 }
 

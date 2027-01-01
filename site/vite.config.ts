@@ -1,4 +1,4 @@
-// The website: landing page at /, admin page at /admin/. Separate from the app, which builds from the project root.
+// The website: landing page at /, feedback form at /feedback/, admin page at /admin/. Separate from the app, which builds from the project root.
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 
@@ -8,5 +8,5 @@ export default defineConfig({
   envDir: here('..'),
   base: './',
   server: { port: 5174, strictPort: true, fs: { allow: [here('..')] } },
-  build: { outDir: here('../dist-site'), emptyOutDir: true, target: 'es2022', rollupOptions: { input: [here('index.html'), here('admin/index.html'), here('privacy/index.html')] } },
+  build: { outDir: here('../dist-site'), emptyOutDir: true, target: 'es2022', rollupOptions: { input: [here('index.html'), here('admin/index.html'), here('privacy/index.html'), here('feedback/index.html')] } },
 })

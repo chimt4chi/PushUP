@@ -1,7 +1,7 @@
 /** Turns a Supabase error into a sentence. */
 export function explain(e: { code?: string; message: string; name?: string }): string {
   if (e.code === 'P0001') return e.message // written for people, in the migrations
-  if (e.code === 'PGRST202') return 'The admin functions are missing. Run the admin migration in Supabase.'
+  if (e.code === 'PGRST202') return 'This is not switched on yet. Run the newest migration in Supabase.'
   if (e.code === '42501' || e.code === 'PGRST301' || e.code === 'PGRST303') return 'Your sign-in has expired. Sign out, then sign in again.'
   if (e.code === 'invalid_credentials') return 'Wrong email or password.'
   if (e.code === 'email_not_confirmed') return 'Confirm this email first, using the link that was sent to it.'

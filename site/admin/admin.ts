@@ -19,6 +19,7 @@ interface Person extends Omit<Row, 'last_set'> {
   sets: { id: string; at: string; reps: number; seconds: number }[]
 }
 interface GroupRow { id: string; name: string; code: string; created_at: string; leader: string | null; members: number }
+interface Feedback { id: string; at: string; message: string; user_id: string | null; name: string | null; email: string | null }
 interface Overview {
   people: number; new_week: number; active_day: number; active_week: number; reps_day: number; groups: number
   log: { at: string; who: string; action: string; details: Record<string, unknown> }[]
@@ -73,7 +74,7 @@ async function enter() {
     return signIn((e as Error).message)
   }
   root.className = ''
-  root.innerHTML = `<header><b>Pushup Tracker admin</b><nav><a href="#overview">Overview</a><a href="#people">People</a><a href="#groups">Groups</a></nav><button id="out">Sign out</button></header><main></main>`
+  root.innerHTML = `<header><b>Pushup Tracker admin</b><nav><a href="#overview">Overview</a><a href="#people">People</a><a href="#groups">Groups</a><a href="#feedback">Feedback</a></nav><button id="out">Sign out</button></header><main></main>`
   $('#out').addEventListener('click', async () => {
     await db.auth.signOut({ scope: 'local' })
     signIn()
@@ -90,7 +91,7 @@ async function route() {
   if (!main) return
   const mine = ++visit
   const [page, id] = location.hash.slice(1).split('/')
-  const pages: Record<string, (id: string) => Promise<[string, () => void]>> = { people: id ? person : people, groups: id ? group : groups }
+  const pages: Record<string, (id: string) => Promise<[string, () => void]>> = { people: id ? person : people, groups: id ? group : groups, feedback }
   root.querySelectorAll('nav a').forEach((a) => a.toggleAttribute('aria-current', a.getAttribute('href') === `#${page || 'overview'}`))
   main.setAttribute('aria-busy', 'true')
   try {
@@ -160,6 +161,20 @@ const people = () => listing<Row>('People', 'Search by name or email', ['Name', 
 const groups = () => listing<GroupRow>('Groups', 'Search by group name or invite code', ['Name', 'Leader', 'Members', 'Created', 'Code'],
   (search, page) => call('admin_groups', { search, page }),
   (g) => `<tr><td><a href="#groups/${g.id}">${esc(g.name)}</a></td><td>${esc(g.leader ?? '')}</td><td class="n">${g.members}</td><td>${day(g.created_at)}</td><td>${g.code}</td></tr>`)
+
+async function feedback(): Promise<[string, () => void]> {
+  const [html, wire] = await listing<Feedback>('Feedback', 'Search by message, name or email', ['When', 'From', 'Message', ''],
+    (search, page) => call('admin_feedback', { search, page }),
+    (f) => `<tr><td>${when(f.at)}</td><td>${f.user_id ? `<a href="#people/${f.user_id}">${esc(f.name ?? 'No name yet')}</a>` : 'Website visitor'}${f.email ? `<br><a href="mailto:${encodeURIComponent(f.email)}">${esc(f.email)}</a>` : ''}</td>
+      <td class="message">${esc(f.message)}</td><td class="tools"><button data-feedback="${f.id}" class="bad">Delete</button></td></tr>`)
+  return [html, () => {
+    wire()
+    $('tbody').addEventListener('click', (e) => {
+      const feedback_id = (e.target as HTMLElement).dataset.feedback
+      if (feedback_id) ask({ title: 'Delete this feedback?', text: 'It cannot be undone.', button: 'Delete feedback', bad: true }, () => call('admin_delete_feedback', { feedback_id }))
+    })
+  }]
+}
 
 async function person(uid: string): Promise<[string, () => void]> {
   const p = await call<Person | null>('admin_person', { uid })

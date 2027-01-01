@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Report a problem with Pushup Tracker or suggest an improvement." />
+    <meta name="theme-color" content="#1b36c9" />
+    <title>Send feedback: Pushup Tracker</title>
+    <link rel="stylesheet" href="../landing.css" />
+  </head>
+  <body>
+    <header class="top"><div class="wrap"><a href="../">Pushup Tracker</a></div></header>
+    <main class="wrap policy">
+      <h1>Send feedback</h1>
+      <p>Tell us what went wrong or what would make the app better. You can also email <a href="mailto:itachiuchi.dev@gmail.com">itachiuchi.dev@gmail.com</a>.</p>
+      <form class="feedback">
+        <label>Your feedback<textarea name="message" rows="6" maxlength="2000" required></textarea></label>
+        <label>Your email, if you want a reply (optional)<input name="email" type="email" autocomplete="email" maxlength="320" /></label>
+        <p class="error" role="alert"></p>
+        <button class="get">Send feedback</button>
+      </form>
+      <p class="sent" role="status"></p>
+    </main>
+    <script type="module" src="./feedback.ts"></script>
+  </body>
+</html>

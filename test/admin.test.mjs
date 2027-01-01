@@ -30,7 +30,7 @@ async function group(tag) {
 test('every admin function refuses ordinary people and signed-out visitors', async () => {
   const { a, b, gid } = await group('guard')
   const { rows } = await db.query(`select proname as n, pronargs as c, proargtypes::regtype[]::text[] as t from pg_proc where pronamespace = 'public'::regnamespace and proname like 'admin\\_%'`)
-  expect(rows).toHaveLength(14)
+  expect(rows).toHaveLength(16)
   for (const { n, t } of rows) {
     const args = t.map((x) => ({ uuid: b, text: 'x', integer: 0, boolean: false })[x])
     await expect(rpc(a, n, ...args), n).rejects.toThrow('not an admin')

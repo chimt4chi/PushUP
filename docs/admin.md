@@ -1,11 +1,12 @@
 # Website and admin page
 
-The landing page is at `/` and the admin page at `/admin/`. Both are in `site/`. Vercel builds them with the
+The landing page is at `/`, the feedback form at `/feedback/` and the admin page at `/admin/`. All are in `site/`. Vercel builds them with the
 settings in `vercel.json` and publishes them on every push to `master`.
 
 ## Set up once
 
-1. In Supabase, open **SQL Editor** and run `supabase/migrations/20270104000000_admin.sql`.
+1. In Supabase, open **SQL Editor** and run `supabase/migrations/20270104000000_admin.sql`,
+   then `supabase/migrations/20270105000000_feedback.sql`.
 2. Make yourself an admin. Use the email you sign in to the app with:
 
    ```sql
@@ -34,6 +35,12 @@ Anyone who can sign in as you can use the admin page, so give that account a str
 verification if you use Google. Signing out, or closing the tab, ends the admin session in that browser.
 
 Every change is listed on the Overview page, with who made it. Admins cannot be blocked or deleted from the page.
+
+## Feedback
+
+People send feedback from Settings in the app, or from `/feedback/` on the website. It shows on the Feedback
+page in the admin page. Nothing is emailed to you. Each account can send 20 messages a day, and website
+visitors 200 a day between them.
 
 ## Try it locally
 
