@@ -6,3 +6,4 @@ public/wasm
 *.pem
 .env.local
 .env.*.local
+dist-site

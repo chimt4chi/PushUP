@@ -106,6 +106,7 @@ export function explain(e: AuthError): string {
   switch (e.code) {
     case 'invalid_credentials': return 'Wrong email or password.'
     case 'otp_expired': return 'That code is wrong or has expired. Check it, or send a new one.'
+    case 'user_banned': return 'This account has been blocked.'
     case 'user_already_exists':
     case 'email_exists': return 'That email already has an account. Sign in instead.'
     case 'weak_password': return 'Choose a stronger password, at least 8 characters.'

@@ -27,6 +27,15 @@
         "dev:fake"
       ],
       "port": 54321
+    },
+    {
+      "name": "site",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev:site"
+      ],
+      "port": 5174
     }
   ]
 }

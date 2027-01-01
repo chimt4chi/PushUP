@@ -12,7 +12,9 @@
     "dev:fakeapp": "vite --mode fake",
     "apk": "node scripts/apk.mjs",
     "ota": "node scripts/publish.mjs",
-    "ota:keys": "node scripts/ota-keys.mjs"
+    "ota:keys": "node scripts/ota-keys.mjs",
+    "dev:site": "vite --config site/vite.config.ts --mode fake",
+    "site": "tsc --noEmit -p site && vite build --config site/vite.config.ts"
   },
   "dependencies": {
     "@capacitor-community/keep-awake": "^9.0.0",
