@@ -12,6 +12,8 @@ create table private.admin_log (
   action text not null,
   details jsonb not null
 );
+alter table private.admins enable row level security;
+alter table private.admin_log enable row level security;
 revoke all on private.admins, private.admin_log from public, anon, authenticated;
 
 create function private.must_admin() returns void language plpgsql stable set search_path = '' as $$
