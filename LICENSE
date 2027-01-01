@@ -1,0 +1,8 @@
+Copyright (c) 2027 the author of Pushup Tracker. All rights reserved.
+
+This source code, the app and the website are proprietary. No permission is given to copy, modify,
+distribute, republish, or build on them, in whole or in part, or to use them to train or prompt an AI
+system to reproduce them, without written permission from the author.
+
+Third-party parts keep their own licenses, including MediaPipe and its pose model, Capacitor,
+supabase-js, and the Barlow fonts.

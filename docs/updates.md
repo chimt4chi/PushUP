@@ -14,6 +14,8 @@ project's file storage, in a public bucket called `app-updates`.
 3. Back up `ota-private-key.pem` somewhere safe, such as a password manager. Git ignores it. Phones only
    accept updates signed with it. If it is lost, everyone needs a new APK. If it leaks along with the
    secret key, someone else could send code to your phones.
+   Back up `.android/debug.keystore` from your Windows user folder too. It signs the APK, and phones refuse
+   a new APK signed with another key. Never share either file.
 4. Install `pushup-tracker.apk` on each phone. APKs from before version 1.1 cannot receive updates.
 
 ## Publish from this PC
