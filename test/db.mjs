@@ -2,7 +2,8 @@
 import { PGlite } from '@electric-sql/pglite'
 import { readFileSync, readdirSync } from 'node:fs'
 
-export async function createDb() {
+/** `before` stops ahead of that migration, to test it on existing data. */
+export async function createDb(before = '~') {
   const db = new PGlite()
   await db.exec(`
     create role anon; create role authenticated;
@@ -12,9 +13,13 @@ export async function createDb() {
       $$ select (nullif(current_setting('request.jwt.claims', true), '')::json ->> 'sub')::uuid $$;
     grant usage on schema auth, public to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;`)
-  const dir = new URL('../supabase/migrations/', import.meta.url)
-  for (const f of readdirSync(dir).sort()) await db.exec(readFileSync(new URL(f, dir), 'utf8'))
+  await migrate(db, '', before)
   return db
+}
+
+export async function migrate(db, from = '', before = '~') {
+  const dir = new URL('../supabase/migrations/', import.meta.url)
+  for (const f of readdirSync(dir).sort()) if (f >= from && f < before) await db.exec(readFileSync(new URL(f, dir), 'utf8'))
 }
 
 /** Runs a query the way Supabase's API would for this user (null = signed out). */

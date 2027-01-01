@@ -7,7 +7,8 @@ About 15 minutes for password sign-in, plus 10 for Google.
 1. Create a project at https://supabase.com/dashboard.
 2. Open **SQL Editor**, paste all of `supabase/migrations/20270101000000_push_sets.sql`, and run it.
    It creates the table for sets and the rules that keep accounts apart. Then do the same with
-   `supabase/migrations/20270102000000_groups.sql`, which adds group challenges. Run each file once.
+   `supabase/migrations/20270102000000_groups.sql` (group challenges) and
+   `supabase/migrations/20270103000000_profiles.sql` (names). Run each file once, in that order.
 3. Copy `.env.example` to `.env.local`. Fill in the project URL and the **anon / publishable** key
    from the project's API settings. Never use the `service_role` or secret key: it skips the access rules.
 

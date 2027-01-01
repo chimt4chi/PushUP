@@ -1,9 +1,9 @@
 import { Preferences } from '@capacitor/preferences'
 
 export interface Session { id: string; at: number; reps: number; seconds: number }
-export interface Settings { goal: number; depth: 110 | 100 | 90; voice: boolean; camera: 'user' | 'environment'; name: string }
+export interface Settings { goal: number; depth: 110 | 100 | 90; voice: boolean; camera: 'user' | 'environment' }
 
-export const DEFAULTS: Settings = { goal: 50, depth: 100, voice: true, camera: 'user', name: '' }
+export const DEFAULTS: Settings = { goal: 50, depth: 100, voice: true, camera: 'user' }
 
 async function load<T>(key: string, fallback: T): Promise<T> {
   const { value } = await Preferences.get({ key })

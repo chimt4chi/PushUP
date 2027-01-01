@@ -13,8 +13,6 @@ interface Host {
   /** Draws a screen. `tab` adds the tab bar. */
   draw: (className: string, html: string, back: () => void, tab?: 'groups') => void
   home: () => void
-  name: () => string
-  saveName: (name: string) => void
 }
 
 const weekday = (day: string) => new Date(`${day}T12:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
@@ -164,12 +162,13 @@ export function groupScreens(h: Host) {
   function form(kind: 'create' | 'join') {
     open = null
     const create = kind === 'create'
+    const name = h.board()?.name
     h.draw('sheet', `<div class="bar"><button class="icon" id="back" aria-label="Back to groups">${ICONS.back}</button><h1>${create ? 'Create a group' : 'Join a group'}</h1></div>
       <form>${create ? '<label>Group name<input name="group" maxlength="40" required autocomplete="off" /></label>'
         : '<label>Invite code<input class="code" name="code" required autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" /></label>'}
-        <label>Your name<input name="me" maxlength="30" required autocomplete="name" value="${esc(h.name())}" /></label>
+        ${name ? '' : '<label>Your name<input name="me" maxlength="30" required autocomplete="name" /></label>'}
         ${create ? '<label>Push-ups on day 1<input name="start" type="number" inputmode="numeric" min="1" max="500" value="10" required /></label><p class="ramp"></p>' : ''}
-        <p class="soft">Group members see your name and how many push-ups you do each day. They never see your email or camera.</p>
+        <p class="soft">${name ? `You will appear as <b>${esc(name)}</b>. You can change that in Settings. ` : ''}Group members see your name and how many push-ups you do each day. They never see your email or camera.</p>
         <p class="error" role="alert"></p>
         <button class="primary">${create ? 'Create group' : 'Join group'}</button></form>`, list)
     on('#back', list)
@@ -186,12 +185,11 @@ export function groupScreens(h: Host) {
       const button = $<HTMLButtonElement>('.primary')
       button.disabled = true
       $('.error').textContent = ''
-      const my = { my_name: get('me'), my_tz: Intl.DateTimeFormat().resolvedOptions().timeZone }
+      const my = { my_name: name || get('me'), my_tz: Intl.DateTimeFormat().resolvedOptions().timeZone }
       try {
         const id = create
           ? await call<string>(supabase, 'create_group', { group_name: get('group'), start_reps: Math.round(Number(get('start'))), ...my })
           : await call<string>(supabase, 'join_group', { invite_code: get('code'), ...my })
-        h.saveName(my.my_name)
         await h.refresh()
         if (f.isConnected) group(id)
       } catch (err) {

@@ -7,7 +7,7 @@ import '@fontsource/barlow-condensed/latin-600.css'
 import '@fontsource/barlow-condensed/latin-700.css'
 import './style.css'
 import { groupScreens, standing } from './group-screens'
-import { fetchBoard, latest, left, loadBoard, outdated, waiting, withLocal, type Board } from './groups'
+import { call, fetchBoard, latest, left, loadBoard, outdated, waiting, withLocal, type Board } from './groups'
 import { PushupCounter, type Cue } from './counter'
 import { currentAccount, signOut, startAuth, supabase } from './auth'
 import { authScreens } from './auth-screens'
@@ -100,8 +100,6 @@ const groups = groupScreens({
   board: liveBoard,
   problem: () => boardProblem,
   refresh: refreshGroups,
-  name: () => settings.name,
-  saveName: (name) => void saveSettings((settings = { ...settings, name })),
 })
 
 // ---------- Today ----------
@@ -376,6 +374,8 @@ function settingsScreen() {
     ${choice('depth', 'How low counts', 'Standard means elbows bent to about a right angle.', [['110', 'Easy'], ['100', 'Standard'], ['90', 'Strict']])}
     ${choice('camera', 'Camera', 'The front camera lets you see your count while you train.', [['user', 'Front'], ['environment', 'Back']])}
     ${choice('voice', 'Voice count', 'Says each rep out loud.', [['true', 'On'], ['false', 'Off']])}
+    <form id="naming"><label>Your name<input id="name" maxlength="30" autocomplete="name" required value="${esc(board?.name ?? '')}" /></label>
+      <button class="secondary" hidden>Save name</button><small class="soft" role="status">Shown in all your groups.</small></form>
     <div class="account"><span><b>Account</b><small></small></span><button class="quiet" id="signout">Sign out</button></div>
     ${build ? '<div class="account"><span><b>Version</b><small id="version"></small></span><button class="quiet" id="check">Check for updates</button></div>' : ''}
     </div>`
@@ -386,7 +386,6 @@ function settingsScreen() {
     const picked = (n: string) => $<HTMLInputElement>(`input[name=${n}]:checked`).value
     const goal = Math.round(Number($<HTMLInputElement>('#goal').value))
     settings = {
-      ...settings,
       goal: goal >= 1 ? Math.min(2000, goal) : settings.goal,
       depth: Number(picked('depth')) as Settings['depth'],
       camera: picked('camera') as Settings['camera'],
@@ -394,7 +393,29 @@ function settingsScreen() {
     }
     void saveSettings(settings)
   }
-  app.querySelectorAll('input').forEach((el) => el.addEventListener('change', save))
+  app.querySelectorAll('input:not(#name)').forEach((el) => el.addEventListener('change', save))
+
+  // Unlike the rest of this screen, the name is kept in the account, so saving it needs internet.
+  const nameForm = $<HTMLFormElement>('#naming')
+  const nameBox = $<HTMLInputElement>('#name')
+  const nameButton = $<HTMLButtonElement>('#naming button')
+  const nameNote = $('#naming small')
+  nameForm.addEventListener('input', () => (nameButton.hidden = nameBox.value.trim() === (board?.name ?? '')))
+  nameForm.addEventListener('submit', async (e) => {
+    e.preventDefault()
+    const name = nameBox.value.trim()
+    nameButton.disabled = true
+    try {
+      await call(supabase, 'set_name', { new_name: name })
+      if (board) board = { ...board, name }
+      nameButton.hidden = true
+      nameNote.textContent = 'Saved. Shown in all your groups.'
+      void refreshGroups()
+    } catch (err) {
+      nameNote.textContent = (err as Error).message
+    }
+    nameButton.disabled = false
+  })
   if (build) {
     const label = $('#version')
     const button = $<HTMLButtonElement>('#check')

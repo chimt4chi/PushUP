@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { asUser, createDb } from './db.mjs'
+import { asUser, createDb, migrate } from './db.mjs'
 
 let db
 beforeAll(async () => { db = await createDb() }, 30000)
@@ -115,11 +115,11 @@ test('only the leader can let people in or remove them', async () => {
 
 test('the tables and inner functions are closed, and so is everything when signed out', async () => {
   const c = await challenge(0)
-  for (const t of ['groups', 'group_members', 'group_returns'])
+  for (const t of ['groups', 'group_members', 'group_returns', 'profiles'])
     for (const u of [c.leader, null]) await expect(asUser(db, u, `select * from ${t}`)).rejects.toThrow(/permission denied/)
   await expect(asUser(db, c.leader, 'select private.new_code()')).rejects.toThrow(/permission denied/)
   await expect(asUser(db, c.leader, `select private.replace_leader($1, $2)`, [c.gid, c.leader])).rejects.toThrow(/permission denied/)
-  await expect(rpc(null, 'my_groups')).rejects.toThrow(/permission denied/)
+  for (const [fn, ...args] of [['my_groups'], ['my_name'], ['set_name', 'X']]) await expect(rpc(null, fn, ...args)).rejects.toThrow(/permission denied/)
   expect(JSON.stringify(await groups(c.member))).not.toContain('@example.com')
 })
 
@@ -151,6 +151,41 @@ test('leadership passes on when the leader leaves or deletes their account', asy
   await db.query('delete from auth.users where id = $1', [d.leader])
   expect((await groups(d.member))[0].leader).toBe(d.member)
 })
+
+test('one name is shown in every group, and a new one replaces it everywhere', async () => {
+  const c = await challenge(0)
+  await rpc(c.member, 'create_group', 'Second', 5, 'Mo', TZ)
+  const names = async () => (await groups(c.member)).map((g) => g.members.find((m) => m.id === c.member).name)
+  expect(await names()).toEqual(['Mo', 'Mo'])
+  await rpc(c.member, 'set_name', '  Mona ')
+  expect(await names()).toEqual(['Mona', 'Mona'])
+  expect((await c.me()).name).toBe('Mona')
+  expect(await rpc(c.member, 'my_name')).toBe('Mona')
+  expect(await rpc(c.leader, 'my_name')).toBe('Lee')
+  for (const bad of ['  ', 'x'.repeat(31), null]) await expect(rpc(c.member, 'set_name', bad)).rejects.toThrow('Enter a name')
+  expect(await rpc(await user(), 'my_name')).toBeNull()
+})
+
+test('names already in use are carried over when profiles are added', async () => {
+  const old = await createDb('20270103')
+  const [a, b] = [randomUUID(), randomUUID()]
+  for (const u of [a, b]) await old.query('insert into auth.users values ($1, $2)', [u, u])
+  const as = async (u, sql, p = []) => (await asUser(old, u, sql, p)).rows[0].r
+  await as(a, `select create_group('One', 10, 'Ana', 'UTC') as r`)
+  await as(a, `select create_group('Two', 20, 'Ana Maria', 'UTC') as r`)
+  const one = (await as(a, 'select my_groups() as r')).find((g) => g.name === 'One')
+  await as(b, 'select join_group($1, $2, $3) as r', [one.code, 'Ben', 'UTC'])
+  await old.query(`update group_members set joined_on = joined_on - 2, joined_at = joined_at - interval '2 days' where group_id = $1`, [one.id])
+  const before = (await as(a, 'select my_groups() as r')).find((g) => g.name === 'One')
+  await migrate(old, '20270103')
+  const after = (await as(a, 'select my_groups() as r')).find((g) => g.name === 'One')
+  expect(after.members.map((m) => m.name).sort()).toEqual(['Ana Maria', 'Ben'])
+  const rest = (g) => ({ ...g, members: g.members.map(({ name, ...m }) => m) })
+  expect(rest(after)).toEqual(rest(before))
+  expect(after.members[0].days.at(-1).state).toBe('out')
+  await as(a, 'select let_back_in($1, $2, false) as r', [one.id, b])
+  await old.close()
+}, 30000)
 
 test('bad input is refused with a clear message', async () => {
   const u = await user()

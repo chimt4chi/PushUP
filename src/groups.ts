@@ -8,7 +8,7 @@ export interface Day { day: string; target: number; debt: number; done: number; 
 export interface Member { id: string; name: string; joined: string; total: number; run: number; missed: number; days: Day[] }
 export interface Group { id: string; name: string; code: string; leader: string; start: number; members: Member[] }
 /** What the phone last heard from the server. */
-export interface Board { groups: Group[]; at: number }
+export interface Board { groups: Group[]; name: string; at: number }
 
 const key = (uid: string) => `groups:${uid}`
 
@@ -30,7 +30,8 @@ export async function call<T = void>(db: SupabaseClient, fn: string, args: Recor
 export async function fetchBoard(db: SupabaseClient, uid: string): Promise<Board> {
   const { data } = await db.auth.getSession()
   if (data.session?.user.id !== uid) throw new Error('Sign in again to see your groups.')
-  const board = { groups: await call<Group[]>(db, 'my_groups'), at: Date.now() }
+  const [groups, name] = await Promise.all([call<Group[]>(db, 'my_groups'), call<string | null>(db, 'my_name')])
+  const board = { groups, name: name ?? '', at: Date.now() }
   await Preferences.set({ key: key(uid), value: JSON.stringify(board) })
   return board
 }

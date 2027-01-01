@@ -157,7 +157,8 @@ tr.missed td:last-child, tr.out td:last-child { color: var(--owe); font-weight: 
 
 /* Summary, errors, forms, settings */
 .body { display: grid; gap: 20px; padding: 22px var(--pad) 0; }
-.sheet form { display: grid; gap: 18px; }
+[hidden] { display: none !important; }
+.sheet form, .settings form { display: grid; gap: 18px; }
 .verdict { color: var(--mat) !important; font-size: 19px; font-weight: 600; text-align: center; max-width: none !important; }
 .verdict:empty { display: none; }
 .ramp { font-weight: 600; color: var(--mat); margin-top: -10px; }
