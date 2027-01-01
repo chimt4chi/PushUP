@@ -21,9 +21,9 @@
           <a class="get" href="./pushup-tracker.apk" download>Download for Android</a>
           <p class="small">Free. 11 MB.</p>
         </div>
-        <img class="phone" src="./img/counting.jpg" width="562" height="1218" alt="The app counting a push-up. It shows the number 1, the word Lower, and 11 to go." />
+        <div class="phone" id="live" role="img" aria-label="The app counting push-ups, with the number done so far and how many are left."><img src="./img/counting.jpg" width="562" height="1218" alt="" /></div>
       </div>
-      <div class="climb" aria-hidden="true"></div>
+      <div class="climb blocks" aria-hidden="true"></div>
     </header>
 
     <main>
@@ -44,7 +44,7 @@
             <input id="start" type="range" min="1" max="50" value="10" />
             <output for="start">10</output>
           </form>
-          <div class="days" aria-hidden="true"></div>
+          <div class="days blocks" aria-hidden="true"></div>
           <dl aria-live="polite">
             <div><dt>Day 7</dt><dd id="d7">16</dd></div>
             <div><dt>Day 30</dt><dd id="d30">39</dd></div>
@@ -63,7 +63,7 @@
             <li><i class="out" aria-hidden="true"></i><div><h3>Miss again and you're out</h3><p>Only the group leader can let you back in, with your debt cleared or still owed.</p></div></li>
           </ul>
         </div>
-        <img class="phone" src="./img/group.jpg" width="563" height="1218" loading="lazy" alt="A group on day 12 of its challenge. One member is out, and the leader can let them back in with or without the debt." />
+        <div class="phone" id="group"><img src="./img/group.jpg" width="563" height="1218" loading="lazy" alt="A group on day 12 of its challenge. One member is out, and the leader can let them back in with or without the debt." /></div>
       </section>
 
       <section class="start">
