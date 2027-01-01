@@ -67,7 +67,7 @@ function home() {
     </header>
     ${pending?.notes ? '<section class="update"><h2>Update ready</h2><p></p><button class="quiet" id="update">Restart now</button></section>' : ''}
     <section>
-      <h2>Last 7 days</h2>
+      <h2>Last 7 days: ${plural(week.reduce((sum, d) => sum + d.reps, 0), 'push-up')}</h2>
       <ol class="week">${week.map((d, i) => `
         <li class="${d.reps >= settings.goal ? 'hit' : ''}">
           <b>${d.reps || ''}</b><i style="height:${(d.reps / top) * 84}px"></i>
