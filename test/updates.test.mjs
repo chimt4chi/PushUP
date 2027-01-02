@@ -72,6 +72,16 @@ test('a silent update is downloaded and set for the next start', async () => {
   expect(updates.pending.notes).toBe('')
 })
 
+test('asks for the new APK only when the installed one is older than the update', async () => {
+  vi.stubEnv('VITE_VERSION', '1.2')
+  expect(await updates.needsNewApk()).toBe(true)
+  phone.version = '1.2'
+  expect(await updates.needsNewApk()).toBe(false)
+  vi.stubEnv('VITE_VERSION', '')
+  phone.version = '1.1'
+  expect(await updates.needsNewApk()).toBe(false)
+})
+
 test('nothing published, or a server problem', async () => {
   expect(await updates.checkForUpdate()).toBe('current')
   vi.stubGlobal('fetch', async () => new Response('', { status: 503 }))

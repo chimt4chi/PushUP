@@ -55,6 +55,8 @@ h1, h2 { font-weight: 600; }
 .secondary.danger { border-color: var(--owe); color: var(--owe); }
 .quiet { min-height: 44px; padding: 0 4px; font-weight: 600; }
 .danger { color: var(--owe); }
+a.secondary, a.quiet { display: grid; place-items: center; color: inherit; text-decoration: none; }
+a.secondary { color: var(--blue); }
 .icon { width: 48px; height: 48px; margin-left: -12px; display: grid; place-items: center; }
 .pair { display: grid; gap: 10px; }
 .soft { color: var(--soft); }

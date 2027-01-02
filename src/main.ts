@@ -9,7 +9,7 @@ import './style.css'
 import { setTheme } from './theme'
 import { groupScreens, standing } from './group-screens'
 import { call, fetchBoard, latest, left, loadBoard, outdated, waiting, withLocal, type Board } from './groups'
-import { askToNotify, notifyDone, planReminders, type Due } from './notify'
+import { askToNotify, canNotify, notifyDone, planReminders, type Due } from './notify'
 import { PushupCounter, type Cue } from './counter'
 import { currentAccount, signOut, startAuth, supabase } from './auth'
 import { authScreens } from './auth-screens'
@@ -17,7 +17,7 @@ import { addSet, dayKey, forget, lastSevenDays, loadSettings, loadVault, removeS
 import { sync } from './sync'
 import { CameraTracker, loadModel } from './tracker'
 import { esc, ICONS, plural, stairs, tabs, type Tab } from './ui'
-import { applyUpdate, build, buildDate, checkForUpdate, pending, started, updateFirst } from './updates'
+import { APK_URL, applyUpdate, build, buildDate, checkForUpdate, needsNewApk, pending, started, updateFirst } from './updates'
 
 const app = document.querySelector<HTMLElement>('#app')!
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => app.querySelector<T>(sel)!
@@ -32,6 +32,7 @@ let board: Board | null = null
 let boardProblem = ''
 let linkError = '' // why the last Google or email-link sign-in failed
 let settings: Settings
+let oldApk = false // a newer APK has to be installed by hand
 /** What the Android back button does on the current screen. Null leaves the app. */
 let goBack: (() => void) | null = null
 
@@ -160,7 +161,10 @@ function home() {
       ${owing ? `<p class="warn">${plural(owing, 'push-up')} owed from before. Finish by midnight, or you're out until the leader lets you back in.</p>` : ''}
     </header>
     ${pending?.notes ? `<section class="update"><h2>Update ready</h2><p>${esc(pending.notes)}</p><button class="secondary" id="update">Restart now</button></section>` : ''}
-    ${settings.asked ? '' : `<section class="ask"><h2>When should we remind you?</h2>
+    ${oldApk ? `<section class="update"><h2>Install the new version</h2>
+      <p>It adds daily reminders, and has to be installed by hand. Download it, open the file and tap Update. Don't uninstall the app first. Your push-ups stay on this phone.</p>
+      <a class="secondary" href="${APK_URL}">Download the new version</a></section>` : ''}
+    ${settings.asked || !canNotify() ? '' : `<section class="ask"><h2>When should we remind you?</h2>
       <p>If today's push-ups aren't done by then, you get a reminder. You also hear when you finish them.</p>
       <label class="field">Remind me at<input id="when" type="time" required value="${settings.remindAt}" /></label>
       <p class="error" role="alert"></p>
@@ -440,7 +444,7 @@ function settingsScreen() {
     </section><section>
     ${choice('camera', 'Camera', 'The front camera lets you see your count while you train.', [['user', 'Front'], ['environment', 'Back']])}
     ${choice('voice', 'Voice count', 'Says each rep out loud.', [['true', 'On'], ['false', 'Off']])}
-    </section><section>
+    </section><section ${canNotify() ? '' : 'hidden'}>
     ${choice('remind', 'Daily reminder', "Only if today's push-ups aren't done yet. It can come a few minutes late.", [['true', 'On'], ['false', 'Off']])}
     <label class="field" id="at" ${settings.remind ? '' : 'hidden'}>Remind me at<input id="when" type="time" required value="${settings.remindAt}" /></label>
     ${choice('cheer', 'When you finish', "Notifies you as soon as today's push-ups are done.", [['true', 'On'], ['false', 'Off']])}
@@ -454,6 +458,7 @@ function settingsScreen() {
     <div class="account"><span><b>Feedback</b><small>Report a problem or suggest something</small></span><button class="quiet" id="feedback" aria-label="Send feedback">Write</button></div>
     <div class="account"><span><b>Account</b><small id="email"></small></span><button class="quiet" id="signout">Sign out</button></div>
     <div class="account"><span><b>Delete account</b><small>Removes your sets, name and groups for good</small></span><button class="quiet danger" id="leave" aria-label="Delete account">Delete</button></div>
+    ${oldApk ? `<div class="account"><span><b>New version</b><small>Has to be installed by hand</small></span><a class="quiet" href="${APK_URL}">Download</a></div>` : ''}
     ${build ? '<div class="account"><span><b>Version</b><small id="version"></small></span><button class="quiet" id="check">Check for updates</button></div>' : ''}
     </section>
     <footer>Developed with ❤️ by Rohit</footer>`
@@ -694,6 +699,7 @@ await updateFirst((release, skip) => {
 })
 
 settings = await loadSettings()
+oldApk = await needsNewApk()
 setTheme(settings.theme)
 let resetting = false
 const account = await startAuth({

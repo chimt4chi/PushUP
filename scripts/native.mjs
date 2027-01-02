@@ -4,6 +4,13 @@ import { execSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 
+/**
+ * Older APKs that still get updates, with a notice asking people to install the new APK.
+ * Only list a version if the app runs without the native code added since, and if it was never on
+ * Google Play: the notice links to the website's APK, which can't replace a copy from Play.
+ */
+export const OLDER_VERSIONS = ['1.1']
+
 const FILE = 'native-versions.json'
 const known = () => (existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : {})
 

@@ -4,6 +4,8 @@ const plugin = vi.hoisted(() => ({
   cancel: vi.fn(async () => {}), schedule: vi.fn(async (_: { notifications: { id: number }[] }) => {}),
   checkPermissions: vi.fn(async () => ({ display: 'granted' })), requestPermissions: vi.fn(async () => ({ display: 'granted' })),
 }))
+const available = vi.hoisted(() => vi.fn(() => true))
+vi.mock('@capacitor/core', () => ({ Capacitor: { isPluginAvailable: available } }))
 vi.mock('@capacitor/local-notifications', () => ({ LocalNotifications: plugin }))
 
 import { notifyDone, planReminders, reminders } from './notify'
@@ -44,6 +46,13 @@ test('replaces old reminders only when something changed, and removes them when 
   await settle()
   expect(plugin.cancel).toHaveBeenCalledTimes(2)
   expect(plugin.schedule).toHaveBeenCalledTimes(1)
+})
+
+test('leaves reminders alone on an APK without notifications', async () => {
+  available.mockReturnValueOnce(false)
+  planReminders('07:00', 5)
+  await settle()
+  expect(plugin.cancel).not.toHaveBeenCalled()
 })
 
 test('stays quiet without permission', async () => {

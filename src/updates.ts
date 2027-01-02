@@ -32,6 +32,17 @@ export async function readRelease(text: string, publicKey = config.plugins.LiveU
   return JSON.parse(release) as Release
 }
 
+/** The newest APK, on the website. */
+export const APK_URL = 'https://push-up-wine.vercel.app/pushup-tracker.apk'
+
+/** Whether this update was made for a newer APK than the installed one, so some features are missing. */
+export async function needsNewApk(): Promise<boolean> {
+  const newest = import.meta.env.VITE_VERSION
+  if (!Capacitor.isNativePlatform() || !newest) return false
+  // An update is only ever sent to its own version or to older ones, so different means older.
+  return App.getInfo().then(({ version }) => version !== newest, () => false)
+}
+
 export function buildDate(b: number): Date {
   const [, y, mo, d, h, mi, s] = /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)$/.exec(String(b))!.map(Number)
   return new Date(Date.UTC(y, mo - 1, d, h, mi, s))

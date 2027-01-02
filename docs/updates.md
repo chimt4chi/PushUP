@@ -66,3 +66,7 @@ Updates cannot change native code: plugins, permissions, the icon, or anything i
 `capacitor.config.json`. `npm run ota` stops if any of that changed. Then raise `versionName` in
 `android/app/build.gradle`, run `npm run apk`, commit, and install the APK. Phones on the old version
 keep working but get no more updates until they install it.
+
+To keep updating an older version, add it to `OLDER_VERSIONS` in `scripts/native.mjs`. Its phones then get
+the same updates, plus a notice on the home screen with a link to the new APK on the website. Only do this if
+the app works without the new native code, and never for a version that was on Google Play.

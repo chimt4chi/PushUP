@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 import { execSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
-import { checkNative } from './native.mjs'
+import { checkNative, OLDER_VERSIONS } from './native.mjs'
 import { pack, release } from './release.mjs'
 
 const { values } = parseArgs({ options: { notes: { type: 'string', default: process.env.OTA_NOTES ?? '' } } })
@@ -27,5 +27,8 @@ const zip = pack('dist')
 console.log(`\nPublishing ${build} for app version ${version} (${(zip.length / 1e6).toFixed(1)} MB)`)
 const { storage } = createClient(url, secret, { auth: { persistSession: false } })
 const { publicKey } = JSON.parse(readFileSync('capacitor.config.json', 'utf8')).plugins.LiveUpdate
-await release({ storage, zip, build, version, notes: values.notes.trim(), privateKey, publicKey })
-console.log(values.notes.trim() ? 'Released. Phones will show it on the home screen.' : 'Released. Phones will update silently.')
+for (const v of [version, ...OLDER_VERSIONS]) {
+  await release({ storage, zip, build, version: v, notes: values.notes.trim(), privateKey, publicKey })
+  console.log(`Released to phones with version ${v}.`)
+}
+console.log(values.notes.trim() ? 'Phones will show the message on the home screen.' : 'Phones will update silently.')

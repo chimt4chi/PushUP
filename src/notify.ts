@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core'
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications'
 import { dayKey } from './store'
 import { plural } from './ui'
@@ -7,6 +8,9 @@ const FIRST_ID = 100
 /** Reminders are set this many days ahead, and topped up whenever the app is used. */
 const DAYS = 14
 const IDS = Array.from({ length: DAYS }, (_, i) => ({ id: FIRST_ID + i }))
+
+/** False on APKs from before version 1.2, which can't show notifications. */
+export const canNotify = () => Capacitor.isPluginAvailable('LocalNotifications')
 
 /** Push-ups still due today. 0 is done, null is not known yet. */
 export type Due = number | null
@@ -33,6 +37,7 @@ let planned = ''
 
 /** Replaces the reminders on the phone. With no time, removes them. */
 export function planReminders(time: string | null, due: Due) {
+  if (!canNotify()) return
   const plan = `${dayKey(Date.now())} ${time} ${due}`
   if (plan === planned) return
   planned = plan
