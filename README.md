@@ -10,7 +10,7 @@ Once signed in, the app works offline and sends new sets later. See [docs/supaba
 
 Prop the phone upright against a wall, 2-3 m away, to your side, with your whole body
 in view from head to feet. Hold the top position until it says "Go".
-A rep counts as soon as your elbows have bent past the target depth and are straight again. Your knees must be
+A rep counts as soon as your shoulders have come down to about elbow height and your arms are straight again. Your knees must be
 off the floor, your body straight, and your shoulders must move while your hands stay put. Otherwise the app
 says what was wrong and doesn't count it.
 

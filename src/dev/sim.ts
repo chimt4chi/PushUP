@@ -72,12 +72,12 @@ export function drawPerson(g: CanvasRenderingContext2D, elbow: number, style: St
 }
 
 // Development only: open /?sim
-// Options: &bottom=75 (elbow angle at the lowest point) &period=2400 (ms per rep) &reps=5
+// Options: &bottom=55 (elbow angle at the lowest point) &period=2400 (ms per rep) &reps=5
 //          &style=knees, feetup, sag or still, none of which should count
 export function simulatedCamera(): MediaStream {
   const q = new URLSearchParams(location.search)
   const num = (k: string, d: number) => Number(q.get(k) ?? d)
-  const bottom = num('bottom', 75)
+  const bottom = num('bottom', 55)
   const period = num('period', 2400)
   const reps = num('reps', 5)
   const style = (q.get('style') ?? 'good') as Style // after starting in a proper plank

@@ -62,7 +62,7 @@ function play({ fps = 15, period = 1800, noise = 1.5, bottom = 26, top = 58, fla
 
 const seeds = [3, 17, 99, 2024]
 const people: [string, Person][] = [
-  ['normal', {}], ['chest to the floor', { bottom: 19 }], ['just low enough', { bottom: 36 }], ['elbows wide', { flare: 0.9 }], ['elbows tucked', { flare: 0.1 }],
+  ['normal', {}], ['chest to the floor', { bottom: 19 }], ['just low enough', { bottom: 32 }], ['elbows wide', { flare: 0.9 }], ['elbows tucked', { flare: 0.1 }],
   ['fast on a slow phone', { period: 1000, fps: 10 }], ['slow', { period: 4500 }], ['30 fps', { fps: 30 }], ['rough readings', { noise: 3 }],
   ['hips a little high', { hips: -6 }], ['hips a little low', { hips: 5 }], ['arms not quite locked', { top: 57.2 }], ['at an angle', { turn: 0.6 }], ['high heels', { ankle: 15 }],
 ]
@@ -71,7 +71,7 @@ describe('a real body', () => {
   it.each(people)('counts: %s', (_, p) => {
     expect(seeds.map((seed) => play({ ...p, seed }))).toEqual(seeds.map(() => expect.objectContaining({ reps: 5, faults: [] })))
   })
-  it.each([['half', { bottom: 48 }], ['knees', { kneeling: true }], ['sagging', { hips: 20 }], ['hips in the air', { hips: -28 }]] as [string, Person][])('does not count: %s', (_, p) => {
+  it.each([['half', { bottom: 48 }], ['not quite low enough', { bottom: 41 }], ['knees', { kneeling: true }], ['sagging', { hips: 20 }], ['hips in the air', { hips: -28 }]] as [string, Person][])('does not count: %s', (_, p) => {
     expect(seeds.map((seed) => play({ ...p, seed }).reps)).toEqual([0, 0, 0, 0])
   })
 })

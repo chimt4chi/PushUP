@@ -262,7 +262,7 @@ const CUES: Record<Cue, string> = {
   'show-body': 'Show your whole body from the side, head to feet',
   knees: 'Knees off the floor, legs straight',
   hold: 'Straighten your arms to begin',
-  lower: 'Lower',
+  lower: 'Chest down',
   'push-up': 'Push up',
   hips: 'Keep your hips in line',
 }
@@ -279,7 +279,7 @@ const MISSED: Record<Fault, string> = {
 
 /** Shown and said when a push-up doesn't count. */
 const FAULTS: Record<Fault, [string, string]> = {
-  shallow: ['Not counted, go lower', 'Lower'],
+  shallow: ['Not counted, bring your chest down', 'Lower'],
   lockout: ['Not counted, straighten your arms', 'Arms straight'],
   knees: ['Not counted, knees off the floor', 'Knees up'],
   hips: ['Not counted, keep your body straight', 'Body straight'],
@@ -469,7 +469,7 @@ function settingsScreen() {
   const html = `<header class="mat"><h1 class="lead">Settings</h1></header>
     <section>
     <label class="field">Daily goal<input id="goal" type="number" inputmode="numeric" min="1" max="2000" value="${settings.goal}" /></label>
-    ${choice('depth', 'How low counts', 'Standard means elbows bent to about a right angle.', [['100', 'Standard'], ['90', 'Strict']])}
+    ${choice('depth', 'How low counts', 'Standard: shoulders down to about elbow height. Strict: chest close to the floor.', [['100', 'Standard'], ['90', 'Strict']])}
     </section><section>
     ${choice('camera', 'Camera', 'The front camera lets you see your count while you train.', [['user', 'Front'], ['environment', 'Back']])}
     ${choice('voice', 'Voice count', 'Says each rep out loud.', [['true', 'On'], ['false', 'Off']])}

@@ -27,8 +27,9 @@ export interface BodyLine {
   knee: number
   /** How far the knee is above the line from hand to foot, in torso lengths. About 0 when kneeling. */
   kneeLift: number
-  /** The same for the shoulders. About 1 with straight arms, and about half at the bottom. */
+  /** The same for the shoulders. About 1 with straight arms, and less than half with the chest near the floor. */
   height: number
+  hipHeight: number
 }
 
 const MIN_VISIBILITY = 0.5
@@ -75,6 +76,7 @@ function readLine(lm: Point[], px: Point[]): BodyLine | null {
     knee: angle(hip, knee, ankle),
     kneeLift: (above(knee) * Math.sign(above(shoulder))) / torso,
     height: Math.abs(above(shoulder)) / torso,
+    hipHeight: (above(hip) * Math.sign(above(shoulder))) / torso,
   }
 }
 

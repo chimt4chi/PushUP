@@ -7,7 +7,7 @@ import { dayKey, lastSevenDays, loadVault, streak } from './store'
 
 const readBody = (lm: Point[], px = lm) => read(lm, px)
 const body = (elbow: number, o: Partial<BodyReading> = {}): BodyReading =>
-  ({ elbow, torsoTilt: 15, handsBelow: true, line: { hip: 172, knee: 174, kneeLift: 0.25, height: Math.sin((elbow * Math.PI) / 360) }, torso: 100,
+  ({ elbow, torsoTilt: 15, handsBelow: true, line: { hip: 172, knee: 174, kneeLift: 0.25, height: Math.sin((elbow * Math.PI) / 360) ** 2, hipHeight: 0.6 * Math.sin((elbow * Math.PI) / 360) ** 2 }, torso: 100,
     shoulder: { x: 0, y: -elbow / 2 }, hand: { x: 0, y: 0 }, ...o })
 
 /** Plays `reps` push-ups between 165 and `bottom` degrees, after a one second hold at the top. */
@@ -115,7 +115,7 @@ describe('form', () => {
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 2
     for (let t = 0; t < 1000 + 5 * 1800 + 500; t += 50) {
       const p = Math.max(0, Math.min(5, (t - 1000) / 1800))
-      const e = 168 - ((168 - (o.bottom ?? 75)) * (1 - Math.cos(p * 2 * Math.PI))) / 2
+      const e = 168 - ((168 - (o.bottom ?? 55)) * (1 - Math.cos(p * 2 * Math.PI))) / 2
       const now = typeof style === 'string' ? style : t < 1000 ? 'good' : style(Math.min(4, Math.floor(p)))
       ev.push(...c.update(draw(e, now, o, rnd), t))
     }
