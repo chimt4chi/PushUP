@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Delete your Pushup Tracker account and everything stored with it." />
+    <meta name="theme-color" content="#1b36c9" />
+    <title>Delete your account: Pushup Tracker</title>
+    <link rel="stylesheet" href="../landing.css" />
+  </head>
+  <body>
+    <header class="top"><div class="wrap"><a href="../">Pushup Tracker</a></div></header>
+    <main class="wrap policy">
+      <h1>Delete your account</h1>
+      <p>This deletes your Pushup Tracker account for good: your email address, name, sets, group memberships and the feedback you sent from the app. If you lead a group, the longest-standing member takes over. It cannot be undone.</p>
+      <p>In the app, go to Settings and tap Delete account. Without the app, use this form. We email you a code to check the account is yours.</p>
+      <form class="feedback" id="ask">
+        <label>The email you sign in with<input name="email" type="email" autocomplete="email" maxlength="320" required /></label>
+        <p class="error" role="alert"></p>
+        <button class="get">Email me a code</button>
+      </form>
+      <form class="feedback" id="confirm" hidden>
+        <p role="status"></p>
+        <label>Code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="\s*[0-9]{6,10}\s*" title="The digits from the email" required /></label>
+        <p class="error" role="alert"></p>
+        <button class="get">Delete my account for good</button>
+      </form>
+      <p class="sent" role="status"></p>
+      <p>No code? Write to <a href="mailto:itachiuchi.dev@gmail.com">itachiuchi.dev@gmail.com</a> from the address you signed up with, and we will delete the account for you.</p>
+    </main>
+    <script type="module" src="./delete-account.ts"></script>
+  </body>
+</html>

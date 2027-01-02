@@ -13,7 +13,7 @@ import { askToNotify, notifyDone, planReminders, type Due } from './notify'
 import { PushupCounter, type Cue } from './counter'
 import { currentAccount, signOut, startAuth, supabase } from './auth'
 import { authScreens } from './auth-screens'
-import { addSet, dayKey, lastSevenDays, loadSettings, loadVault, removeSet, repsByDay, saveSettings, saveVault, streak, type Settings, type Vault } from './store'
+import { addSet, dayKey, forget, lastSevenDays, loadSettings, loadVault, removeSet, repsByDay, saveSettings, saveVault, streak, type Settings, type Vault } from './store'
 import { sync } from './sync'
 import { CameraTracker, loadModel } from './tracker'
 import { esc, ICONS, plural, stairs, tabs, type Tab } from './ui'
@@ -453,12 +453,14 @@ function settingsScreen() {
     </section><section>
     <div class="account"><span><b>Feedback</b><small>Report a problem or suggest something</small></span><button class="quiet" id="feedback" aria-label="Send feedback">Write</button></div>
     <div class="account"><span><b>Account</b><small id="email"></small></span><button class="quiet" id="signout">Sign out</button></div>
+    <div class="account"><span><b>Delete account</b><small>Removes your sets, name and groups for good</small></span><button class="quiet danger" id="leave" aria-label="Delete account">Delete</button></div>
     ${build ? '<div class="account"><span><b>Version</b><small id="version"></small></span><button class="quiet" id="check">Check for updates</button></div>' : ''}
     </section>
     <footer>Developed with ❤️ by Rohit</footer>`
   draw('tab settings', html, home, 'settings')
   $('#email').textContent = currentAccount()?.email ?? ''
   on('#feedback', feedback)
+  on('#leave', deleteAccount)
 
   const save = async () => {
     const before = settings
@@ -566,6 +568,39 @@ function feedback() {
       button.disabled = false
       $('.error').textContent = (err as Error).message
     }
+  })
+}
+
+// ---------- Deleting the account ----------
+
+function deleteAccount() {
+  const uid = owner
+  draw('sheet', `<div class="bar"><button class="icon" id="back" aria-label="Back to settings">${ICONS.back}</button><h1>Delete account</h1></div>
+    <p>This deletes ${esc(currentAccount()?.email ?? 'your account')} and everything stored with it: your sets, name, group memberships and feedback.</p>
+    <p>If you lead a group, the longest-standing member takes over. This cannot be undone.</p>
+    <p class="error" role="alert"></p>
+    <button class="secondary danger" id="delete">Delete my account for good</button>
+    <button class="primary" id="keep">Keep my account</button>`, settingsScreen)
+  on('#back', settingsScreen)
+  on('#keep', settingsScreen)
+  on('#delete', async (el) => {
+    const buttons = app.querySelectorAll('button')
+    buttons.forEach((b) => (b.disabled = true))
+    el.textContent = 'Deleting'
+    goBack = () => {} // wait for the answer
+    try {
+      await call(supabase, 'delete_account')
+    } catch (err) {
+      buttons.forEach((b) => (b.disabled = false))
+      el.textContent = 'Delete my account for good'
+      goBack = settingsScreen
+      $('.error').textContent = (err as Error).message
+      return
+    }
+    vault = null // stops a sync that is still running
+    await backingUp
+    await forget(uid)
+    await signOut()
   })
 }
 

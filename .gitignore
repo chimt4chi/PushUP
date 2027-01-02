@@ -4,6 +4,8 @@ public/wasm
 *.log
 *.apk
 !site/public/pushup-tracker.apk
+*.aab
+*.jks
 *.pem
 .env.local
 .env.*.local

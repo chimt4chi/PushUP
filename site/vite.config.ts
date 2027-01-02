@@ -8,5 +8,5 @@ export default defineConfig({
   envDir: here('..'),
   base: './',
   server: { port: 5174, strictPort: true, fs: { allow: [here('..')] } },
-  build: { outDir: here('../dist-site'), emptyOutDir: true, target: 'es2022', rollupOptions: { input: [here('index.html'), here('admin/index.html'), here('privacy/index.html'), here('feedback/index.html')] } },
+  build: { outDir: here('../dist-site'), emptyOutDir: true, target: 'es2022', rollupOptions: { input: [here('index.html'), here('admin/index.html'), here('privacy/index.html'), here('feedback/index.html'), here('delete-account/index.html')] } },
 })

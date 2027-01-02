@@ -11,6 +11,8 @@
     "dev:fake": "node test/fake-supabase.mjs",
     "dev:fakeapp": "vite --mode fake",
     "apk": "node scripts/apk.mjs",
+    "play": "node scripts/apk.mjs --play",
+    "play:key": "node scripts/play-key.mjs",
     "ota": "node scripts/publish.mjs",
     "ota:keys": "node scripts/ota-keys.mjs",
     "dev:site": "vite --config site/vite.config.ts --mode fake",

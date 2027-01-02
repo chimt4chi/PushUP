@@ -44,6 +44,11 @@ export async function loadVault(uid: string): Promise<Vault> {
   return v
 }
 
+/** Removes what this phone keeps about a deleted account. */
+export async function forget(uid: string) {
+  for (const key of [`sets:${uid}`, `groups:${uid}`]) await Preferences.remove({ key })
+}
+
 export function addSet(v: Vault, s: Session) {
   v.sessions.push(s)
   v.unsent.push(s.id)

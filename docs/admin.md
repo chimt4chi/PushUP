@@ -6,7 +6,7 @@ settings in `vercel.json` and publishes them on every push to `master`.
 ## Set up once
 
 1. In Supabase, open **SQL Editor** and run `supabase/migrations/20270104000000_admin.sql`,
-   then `supabase/migrations/20270105000000_feedback.sql`.
+   then `supabase/migrations/20270105000000_feedback.sql` and `supabase/migrations/20270106000000_delete_account.sql`.
 2. Make yourself an admin. Use the email you sign in to the app with:
 
    ```sql

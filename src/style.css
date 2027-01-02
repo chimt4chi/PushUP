@@ -52,6 +52,7 @@ h1, h2 { font-weight: 600; }
 .secondary { width: 100%; min-height: 52px; padding: 0 16px; border: 2px solid var(--blue); border-radius: 12px; color: var(--blue); font-weight: 600; }
 .secondary:active, .card:active { background: var(--pressed); }
 .secondary:disabled { opacity: .45; }
+.secondary.danger { border-color: var(--owe); color: var(--owe); }
 .quiet { min-height: 44px; padding: 0 4px; font-weight: 600; }
 .danger { color: var(--owe); }
 .icon { width: 48px; height: 48px; margin-left: -12px; display: grid; place-items: center; }

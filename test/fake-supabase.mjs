@@ -51,6 +51,7 @@ export async function startFake(port = 54321, quiet = false) {
       return ok(publicUser(u))
     }
     if (path === '/auth/v1/otp') {
+      if (!users.has(body.email) && body.create_user === false) return fail(422, 'otp_disabled')
       if (!users.has(body.email)) await addUser(body.email)
       return mail(body.email, 'email'), ok()
     }
@@ -101,6 +102,7 @@ export async function startFake(port = 54321, quiet = false) {
       const args = Object.entries(body).filter(([k]) => /^\w+$/.test(k))
       try {
         const r = await asUser(db, uid, `select public.${fn}(${args.map(([k], i) => `${k} => $${i + 1}`).join(', ')}) as r`, args.map(([, v]) => v))
+        if (fn === 'delete_account') for (const u of [...users.values()]) if (u.id === uid) users.delete(u.email)
         return ok(r.rows[0].r)
       } catch (e) {
         return { status: e.code === '42883' ? 404 : 400, body: { code: e.code === '42883' ? 'PGRST202' : e.code, message: e.message } }
