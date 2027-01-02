@@ -17,7 +17,7 @@ import { addSet, dayKey, forget, lastSevenDays, loadSettings, loadVault, removeS
 import { sync } from './sync'
 import { CameraTracker, loadModel } from './tracker'
 import { esc, ICONS, plural, stairs, tabs, type Tab } from './ui'
-import { APK_URL, applyUpdate, build, buildDate, checkForUpdate, needsNewApk, pending, started, updateFirst } from './updates'
+import { APK_URL, applyUpdate, build, checkForUpdate, needsNewApk, pending, started, updateFirst } from './updates'
 
 const app = document.querySelector<HTMLElement>('#app')!
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => app.querySelector<T>(sel)!
@@ -523,7 +523,7 @@ function settingsScreen() {
   if (build) {
     const label = $('#version')
     const button = $<HTMLButtonElement>('#check')
-    label.textContent = buildDate(build).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+    App.getInfo().then(({ version }) => (label.textContent = version), () => {}) // the installed APK's version
     const offerRestart = () => {
       button.textContent = 'Restart to update'
       button.onclick = () => void applyUpdate()

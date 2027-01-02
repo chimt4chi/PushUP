@@ -43,7 +43,7 @@ export async function needsNewApk(): Promise<boolean> {
   return App.getInfo().then(({ version }) => version !== newest, () => false)
 }
 
-export function buildDate(b: number): Date {
+function buildDate(b: number): Date {
   const [, y, mo, d, h, mi, s] = /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)$/.exec(String(b))!.map(Number)
   return new Date(Date.UTC(y, mo - 1, d, h, mi, s))
 }
