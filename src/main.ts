@@ -164,7 +164,7 @@ function home() {
     </header>
     ${pending?.notes ? `<section class="update"><h2>Update ready</h2><p>${esc(pending.notes)}</p><button class="secondary" id="update">Restart now</button></section>` : ''}
     ${oldApk ? `<section class="update"><h2>Install the new version</h2>
-      <p>It adds daily reminders, and has to be installed by hand. Download it, open the file and tap Update. Don't uninstall the app first. Your push-ups stay on this phone.</p>
+      <p>It adds ${canNotify() ? '' : 'daily reminders and '}vibration when you tap, and has to be installed by hand. Download it, open the file and tap Update. Don't uninstall the app first. Your push-ups stay on this phone.</p>
       <a class="secondary" href="${APK_URL}">Download the new version</a></section>` : ''}
     ${settings.asked || !canNotify() ? '' : `<section class="ask"><h2>When should we remind you?</h2>
       <p>If today's push-ups aren't done by then, you get a reminder. You also hear when you finish them.</p>
@@ -704,6 +704,12 @@ async function updateInBackground() {
 }
 
 // ---------- Boot ----------
+
+// A short buzz for every tap. A tap on a choice's label also clicks its input, so only the input counts.
+// Does nothing on APKs from before version 1.3, which may not vibrate.
+document.addEventListener('click', (e) => {
+  if ((e.target as Element).closest('button, a, input[type=radio]')) navigator.vibrate?.(15)
+}, true)
 
 App.addListener('backButton', () => (goBack ? goBack() : App.exitApp())).catch(() => {})
 document.addEventListener('visibilitychange', () => {

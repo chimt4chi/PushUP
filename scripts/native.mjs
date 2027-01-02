@@ -9,7 +9,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
  * Only list a version if the app runs without the native code added since, and if it was never on
  * Google Play: the notice links to the website's APK, which can't replace a copy from Play.
  */
-export const OLDER_VERSIONS = ['1.1']
+export const OLDER_VERSIONS = ['1.1', '1.2']
 
 const FILE = 'native-versions.json'
 const known = () => (existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : {})
