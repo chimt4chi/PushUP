@@ -9,6 +9,7 @@ import './style.css'
 import { setTheme } from './theme'
 import { groupScreens, standing } from './group-screens'
 import { call, fetchBoard, latest, left, loadBoard, outdated, waiting, withLocal, type Board } from './groups'
+import { askToNotify, notifyDone, planReminders, type Due } from './notify'
 import { PushupCounter, type Cue } from './counter'
 import { currentAccount, signOut, startAuth, supabase } from './auth'
 import { authScreens } from './auth-screens'
@@ -61,6 +62,24 @@ function challengeLeft(): number {
   return Math.max(0, ...myChallenges().filter(({ me }) => latest(me).state === 'open').map(({ me }) => left(latest(me))))
 }
 
+/** In a group, the day is done when its challenge is. Otherwise when the daily goal is reached. */
+const inChallenge = () => !!board && !outdated(board) && myChallenges().some(({ me }) => latest(me).state !== 'out')
+function dueToday(): Due {
+  if (board?.groups.length && outdated(board)) return null // the targets come from the server
+  return inChallenge() ? challengeLeft() : Math.max(0, settings.goal - repsToday())
+}
+
+const updateReminders = () => planReminders(vault && settings.remind ? settings.remindAt : null, vault ? dueToday() : null)
+
+/** A set was saved that may have finished the day. Stays true until today's targets are known. */
+let mayBeDone = false
+function celebrate() {
+  const due = dueToday()
+  if (!mayBeDone || due === null) return
+  mayBeDone = false
+  if (due === 0 && settings.cheer) void notifyDone(inChallenge())
+}
+
 const needsAttention = () =>
   !!board && !outdated(board) && myChallenges().some(({ g, me }) => latest(me).state === 'out' || latest(me).debt > 0 && latest(me).state === 'open' || (g.leader === owner && waiting(g).length > 0))
 
@@ -75,7 +94,8 @@ function draw(className: string, html: string, back: (() => void) | null, tab?: 
 
 /** Shows new data, unless the person is on another screen or about to confirm something. */
 function redraw() {
-  if (!vault || app.querySelector('[data-armed]')) return
+  // Also not while choosing a reminder time, which would be lost.
+  if (!vault || app.querySelector('[data-armed], .ask :focus, .ask :disabled')) return
   if (app.classList.contains('home')) home()
   else if (app.classList.contains('history')) history()
   else groups.update()
@@ -92,6 +112,8 @@ async function refreshGroups() {
     if (owner !== uid) return
     boardProblem = (e as Error).message
   }
+  celebrate()
+  updateReminders()
   redraw()
 }
 
@@ -102,6 +124,8 @@ const groups = groupScreens({
   problem: () => boardProblem,
   refresh: refreshGroups,
 })
+
+const BLOCKED = 'Notifications are blocked. Allow them for Pushup Tracker in your phone settings, then try again.'
 
 // ---------- Today ----------
 
@@ -136,6 +160,11 @@ function home() {
       ${owing ? `<p class="warn">${plural(owing, 'push-up')} owed from before. Finish by midnight, or you're out until the leader lets you back in.</p>` : ''}
     </header>
     ${pending?.notes ? `<section class="update"><h2>Update ready</h2><p>${esc(pending.notes)}</p><button class="secondary" id="update">Restart now</button></section>` : ''}
+    ${settings.asked ? '' : `<section class="ask"><h2>When should we remind you?</h2>
+      <p>If today's push-ups aren't done by then, you get a reminder. You also hear when you finish them.</p>
+      <label class="field">Remind me at<input id="when" type="time" required value="${settings.remindAt}" /></label>
+      <p class="error" role="alert"></p>
+      <button class="secondary" id="remind">Turn on notifications</button><button class="quiet" id="no-remind">No thanks</button></section>`}
     <section>
       <h2>Challenges</h2>
       ${mine.length ? `${old ? '<p class="soft">Connect to the internet to see today.</p>' : ''}<ul class="cards">${mine.map(({ g, me }) => `
@@ -157,6 +186,27 @@ function home() {
   on('#update', () => void applyUpdate())
   on('#start', workout)
   on('#challenge', groups.list)
+  on('#no-remind', () => {
+    settings = { ...settings, asked: true }
+    void saveSettings(settings)
+    home()
+  })
+  on('#remind', async (el) => {
+    const when = $<HTMLInputElement>('#when')
+    if (!when.reportValidity()) return
+    const button = el as HTMLButtonElement
+    button.disabled = true
+    const ok = await askToNotify()
+    if (ok) {
+      settings = { ...settings, asked: true, remind: true, cheer: true, remindAt: when.value }
+      void saveSettings(settings)
+      updateReminders()
+      if (button.isConnected) home()
+    } else {
+      button.disabled = false
+      if (button.isConnected) $('.ask .error').textContent = BLOCKED
+    }
+  })
   on('[data-group]', (el) => groups.group(el.dataset.group!))
 }
 
@@ -225,6 +275,8 @@ function workout() {
   const time = $('.time')
   const toClear = challengeLeft() // push-ups that finish today's group target, or 0
   const togo = $('.togo')
+  const due = dueToday()
+  let cheered = false
   if (toClear) togo.textContent = `${toClear} to go`
   let startedAt = 0
   let lastRepAt = 0
@@ -250,6 +302,10 @@ function workout() {
         count.textContent = String(e.count)
         count.animate([{ transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' })
         if (toClear) togo.textContent = e.count < toClear ? `${toClear - e.count} to go` : 'Challenge done'
+        if (due && e.count >= due && !cheered) {
+          cheered = true
+          if (settings.cheer) void notifyDone(inChallenge())
+        }
         speak(e.count === toClear ? `${e.count}. Challenge done` : String(e.count))
       } else {
         show('Not counted, go lower')
@@ -279,7 +335,7 @@ function workout() {
     if (done) return
     close()
     const reps = counter.current.reps
-    if (startedAt) summary(reps, duration())
+    if (startedAt) summary(reps, duration(), cheered)
     else home()
   }
   // A call or app switch stops the camera. Mid-set, finish and keep the reps.
@@ -297,7 +353,7 @@ function workout() {
     if (done) return
     const reps = counter.current.reps
     close()
-    if (reps > 0) return summary(reps, duration())
+    if (reps > 0) return summary(reps, duration(), cheered)
     cameraError(e)
   }
 
@@ -329,7 +385,8 @@ function cameraError(e: unknown) {
 
 // ---------- Summary ----------
 
-function summary(counted: number, seconds: number) {
+/** `cheered`: the notification about finishing today was already sent during the set. */
+function summary(counted: number, seconds: number, cheered: boolean) {
   let reps = counted
   const best = Math.max(0, ...vault!.sessions.map((s) => s.reps))
   app.className = 'sheet'
@@ -351,7 +408,13 @@ function summary(counted: number, seconds: number) {
   draw()
   speak(`Done. ${plural(reps, 'push-up')}`)
   const save = () => {
-    if (reps > 0) addSet(vault!, { id: crypto.randomUUID(), at: Date.now(), reps, seconds })
+    if (reps > 0) {
+      const wasDone = dueToday() === 0
+      addSet(vault!, { id: crypto.randomUUID(), at: Date.now(), reps, seconds })
+      mayBeDone = !cheered && !wasDone
+      celebrate()
+      updateReminders() // right away, as the app may be closed before the sync ends
+    }
     void backUp() // first, because home() lets go of the sets if the sign-in has expired
     home()
   }
@@ -378,6 +441,11 @@ function settingsScreen() {
     ${choice('camera', 'Camera', 'The front camera lets you see your count while you train.', [['user', 'Front'], ['environment', 'Back']])}
     ${choice('voice', 'Voice count', 'Says each rep out loud.', [['true', 'On'], ['false', 'Off']])}
     </section><section>
+    ${choice('remind', 'Daily reminder', "Only if today's push-ups aren't done yet. It can come a few minutes late.", [['true', 'On'], ['false', 'Off']])}
+    <label class="field" id="at" ${settings.remind ? '' : 'hidden'}>Remind me at<input id="when" type="time" required value="${settings.remindAt}" /></label>
+    ${choice('cheer', 'When you finish', "Notifies you as soon as today's push-ups are done.", [['true', 'On'], ['false', 'Off']])}
+    <p class="error" id="blocked" role="alert"></p>
+    </section><section>
     ${choice('theme', 'Appearance', 'Auto matches your phone.', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']])}
     </section><section>
     <form id="naming"><label>Your name<input id="name" maxlength="30" autocomplete="name" required value="${esc(board?.name ?? '')}" /></label>
@@ -386,23 +454,41 @@ function settingsScreen() {
     <div class="account"><span><b>Feedback</b><small>Report a problem or suggest something</small></span><button class="quiet" id="feedback" aria-label="Send feedback">Write</button></div>
     <div class="account"><span><b>Account</b><small id="email"></small></span><button class="quiet" id="signout">Sign out</button></div>
     ${build ? '<div class="account"><span><b>Version</b><small id="version"></small></span><button class="quiet" id="check">Check for updates</button></div>' : ''}
-    </section>`
+    </section>
+    <footer>Developed with ❤️ by Rohit</footer>`
   draw('tab settings', html, home, 'settings')
   $('#email').textContent = currentAccount()?.email ?? ''
   on('#feedback', feedback)
 
-  const save = () => {
+  const save = async () => {
+    const before = settings
     const picked = (n: string) => $<HTMLInputElement>(`input[name=${n}]:checked`).value
     const goal = Math.round(Number($<HTMLInputElement>('#goal').value))
     settings = {
+      ...settings,
       goal: goal >= 1 ? Math.min(2000, goal) : settings.goal,
       depth: Number(picked('depth')) as Settings['depth'],
       camera: picked('camera') as Settings['camera'],
       voice: picked('voice') === 'true',
       theme: picked('theme') as Settings['theme'],
+      remind: picked('remind') === 'true',
+      remindAt: $<HTMLInputElement>('#when').value || settings.remindAt,
+      cheer: picked('cheer') === 'true',
     }
     setTheme(settings.theme)
+    const turnedOn = (['remind', 'cheer'] as const).filter((k) => settings[k] && !before[k])
+    if (turnedOn.length) {
+      settings.asked = true
+      const ok = await askToNotify()
+      if (!ok) for (const k of turnedOn) settings[k] = false
+      if (app.classList.contains('settings')) {
+        $('#blocked').textContent = ok ? '' : BLOCKED
+        if (!ok) for (const k of turnedOn) $<HTMLInputElement>(`input[name=${k}][value=false]`).checked = true
+      }
+    }
+    if (app.classList.contains('settings')) $('#at').hidden = !settings.remind
     void saveSettings(settings)
+    updateReminders()
   }
   app.querySelectorAll('input:not(#name)').forEach((el) => el.addEventListener('change', save))
 
@@ -520,6 +606,8 @@ function useAccount(id: string | null, then: () => void = home) {
     owner = id ?? ''
     board = id ? await loadBoard(id) : null
     boardProblem = ''
+    mayBeDone = false
+    updateReminders()
     if (id) linkError = ''
     then()
     void backUp()

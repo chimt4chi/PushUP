@@ -1,9 +1,16 @@
 import { Preferences } from '@capacitor/preferences'
 
 export interface Session { id: string; at: number; reps: number; seconds: number }
-export interface Settings { goal: number; depth: 110 | 100 | 90; voice: boolean; camera: 'user' | 'environment'; theme: 'auto' | 'light' | 'dark' }
+export interface Settings { goal: number; depth: 110 | 100 | 90; voice: boolean; camera: 'user' | 'environment'; theme: 'auto' | 'light' | 'dark'
+  /** Whether this phone's owner has been asked about reminders. */
+  asked: boolean
+  remind: boolean
+  /** HH:MM */
+  remindAt: string
+  /** Notify when today's push-ups are done. */
+  cheer: boolean }
 
-export const DEFAULTS: Settings = { goal: 50, depth: 100, voice: true, camera: 'user', theme: 'auto' }
+export const DEFAULTS: Settings = { goal: 50, depth: 100, voice: true, camera: 'user', theme: 'auto', asked: false, remind: false, remindAt: '18:00', cheer: false }
 
 async function load<T>(key: string, fallback: T): Promise<T> {
   const { value } = await Preferences.get({ key })

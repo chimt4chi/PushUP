@@ -4,6 +4,10 @@
   "webDir": "dist",
   "backgroundColor": "#1b36c9",
   "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_pushup",
+      "iconColor": "#1b36c9"
+    },
     "LiveUpdate": {
       "autoBlockRolledBackBundles": true,
       "autoDeleteBundles": true,

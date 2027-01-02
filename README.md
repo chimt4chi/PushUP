@@ -41,6 +41,7 @@ The APK is copied to `pushup-tracker.apk`. To update phones without a new APK, s
 - `src/store.ts` sets on the phone, settings, streaks
 - `src/auth.ts`, `src/auth-screens.ts` sign-in
 - `src/sync.ts` sends and fetches sets
+- `src/notify.ts` daily reminder and the notification for finishing the day
 - `src/updates.ts` finds and installs updates
 - `src/theme.ts` light and dark mode
 - `scripts/publish.mjs` sends an update to phones

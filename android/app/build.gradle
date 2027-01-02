@@ -16,7 +16,7 @@ android {
         // Minutes since 1970, so every new APK replaces any older downloaded update.
         versionCode((System.currentTimeMillis() / 60000L) as int)
         // Updates only reach phones with the same versionName. Raise it whenever native code or plugins change.
-        versionName "1.1"
+        versionName "1.2"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
