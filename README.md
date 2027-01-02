@@ -8,9 +8,11 @@ Once signed in, the app works offline and sends new sets later. See [docs/supaba
 
 ## Using it
 
-Prop the phone upright against a wall, 1.5-2 m away, side-on or facing you, with your
-head, arms and hips in view. Hold the top position until it says "Go".
-A rep counts when your elbows bend past the target depth and straighten again.
+Prop the phone upright against a wall, 2-3 m away, to your side, with your whole body
+in view from head to feet. Hold the top position until it says "Go".
+A rep counts as soon as your elbows have bent past the target depth and are straight again. Your knees must be
+off the floor, your body straight, and your shoulders must move while your hands stay put. Otherwise the app
+says what was wrong and doesn't count it.
 
 ## Development
 
@@ -22,7 +24,12 @@ Without a Supabase project, run `npm run dev:fake` and `npm run dev:fakeapp` sid
 stand-in server that prints the codes it would email.
 
 `http://localhost:5173/?sim` replaces the camera with a drawn figure doing push-ups.
-Options: `&bottom=125` (elbow angle at the lowest point), `&period=1100` (ms per rep), `&reps=8`.
+Options: `&bottom=125` (elbow angle at the lowest point), `&period=1100` (ms per rep), `&reps=8`,
+`&style=knees` (or `feetup`, `sag`, `still`), which should not count.
+
+`src/body.test.ts` tests the counting with realistic body proportions. To see on a phone why push-ups do or don't
+count, build with the environment variable `VITE_TEST=1`. The finish screen then lists the measurements. That APK
+is only for testing: don't commit the copy in `site/public`.
 
 ## Android
 
@@ -35,7 +42,7 @@ The APK is copied to `pushup-tracker.apk`. To update phones without a new APK, s
 
 ## Code
 
-- `src/pose.ts` landmarks to elbow angle and body position
+- `src/pose.ts` landmarks to elbow angle, body position and straightness
 - `src/counter.ts` rep counting rules and thresholds
 - `src/tracker.ts` camera, pose model, skeleton overlay
 - `src/store.ts` sets on the phone, settings, streaks

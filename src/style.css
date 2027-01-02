@@ -209,6 +209,10 @@ tr.missed td:last-child, tr.out td:last-child { color: var(--owe); font-weight: 
 .actions { margin-top: auto; display: grid; gap: 8px; }
 .adjust { display: flex; align-items: center; justify-content: space-between; margin: 40px 0 16px; }
 .adjust button { width: 60px; height: 60px; border: 2px solid var(--line); border-radius: 12px; font-size: 28px; }
+.missed { margin: 12px 0; }
+.missed b { font-family: var(--num); }
+.report { margin: 12px 0; font-size: 11px; line-height: 1.5; white-space: pre-wrap; color: var(--soft); }
+.adjust button:disabled { opacity: .35; }
 .adjust .total { color: var(--blue); font-size: 170px; }
 .field, legend { font-weight: 600; }
 .field { display: flex; justify-content: space-between; align-items: center; }

@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import { PushupCounter, type RepEvent } from './counter'
+import { drawPerson, type Style } from './dev/sim'
 import { readBody as read, type BodyReading, type Point } from './pose'
 import { Preferences } from '@capacitor/preferences'
 import { dayKey, lastSevenDays, loadVault, streak } from './store'
 
 const readBody = (lm: Point[], px = lm) => read(lm, px)
 const body = (elbow: number, o: Partial<BodyReading> = {}): BodyReading =>
-  ({ elbow, torsoTilt: 15, handsBelow: true, hip: 172, ...o })
+  ({ elbow, torsoTilt: 15, handsBelow: true, line: { hip: 172, knee: 174, kneeLift: 0.25, height: Math.sin((elbow * Math.PI) / 360) }, torso: 100,
+    shoulder: { x: 0, y: -elbow / 2 }, hand: { x: 0, y: 0 }, ...o })
 
 /** Plays `reps` push-ups between 165 and `bottom` degrees, after a one second hold at the top. */
 function play(c: PushupCounter, { reps = 5, top = 165, bottom = 80, period = 1800, fps = 20, noise = 0, over = {} } = {}) {
@@ -38,7 +40,7 @@ describe('PushupCounter', () => {
     const c = new PushupCounter()
     const ev = play(c, { bottom: 115 })
     expect(c.current.reps).toBe(0)
-    expect(ev.filter((e) => e.type === 'shallow')).toHaveLength(5)
+    expect(ev.filter((e) => e.type === 'fault' && e.why === 'shallow')).toHaveLength(5)
   })
   it('works when straight arms read well below 180', () => {
     const c = new PushupCounter()
@@ -90,6 +92,97 @@ describe('PushupCounter', () => {
   })
 })
 
+/** The drawn figure, as the pose model would see it, with some jitter. */
+describe('form', () => {
+  const canvas = new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true }) as CanvasRenderingContext2D
+  const draw = (elbow: number, style: Style, { noise = 0, seen = 0.95, width = 10, lean = 0 } = {}, rnd = () => 0) => {
+    const j = drawPerson(canvas, elbow, style)
+    const lm: Point[] = Array.from({ length: 33 }, () => ({ x: 0, y: 0, z: 0, visibility: 0 }))
+    const joints = [j.shoulder, j.elbow, j.wrist, j.hip, j.knee, j.ankle]
+    joints.forEach(([x, y], i) => {
+      for (const side of [0, 1]) {
+        const at = { x: x + side * width + rnd() * noise, y: y + rnd() * noise }
+        lm[[11, 13, 15, 23, 25, 27][i] + side] = {
+          x: at.x * Math.cos(lean) - at.y * Math.sin(lean), y: at.x * Math.sin(lean) + at.y * Math.cos(lean), z: 0, visibility: i > 3 ? seen : 0.95 }
+      }
+    })
+    return read(lm.map((p) => ({ ...p, x: p.x / 300, y: p.y / 300 })), lm)
+  }
+  const set = (style: Style | ((rep: number) => Style), o: Parameters<typeof draw>[2] & { bottom?: number; low?: number } = {}) => {
+    const c = new PushupCounter()
+    const ev: RepEvent[] = []
+    let seed = 11
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 2
+    for (let t = 0; t < 1000 + 5 * 1800 + 500; t += 50) {
+      const p = Math.max(0, Math.min(5, (t - 1000) / 1800))
+      const e = 168 - ((168 - (o.bottom ?? 75)) * (1 - Math.cos(p * 2 * Math.PI))) / 2
+      const now = typeof style === 'string' ? style : t < 1000 ? 'good' : style(Math.min(4, Math.floor(p)))
+      ev.push(...c.update(draw(e, now, o, rnd), t))
+    }
+    return { reps: c.current.reps, cue: c.current.cue, faults: ev.flatMap((e) => (e.type === 'fault' ? [e.why] : [])) }
+  }
+
+  it.each([{}, { noise: 6 }, { lean: 0.15 }, { lean: -0.15 }])('counts proper push-ups %o', (o) => {
+    expect(set('good', o)).toMatchObject({ reps: 5, faults: [] })
+  })
+  it('does not count half push-ups', () => {
+    expect(set('good', { bottom: 118 })).toMatchObject({ reps: 0, faults: Array(5).fill('shallow') })
+  })
+  it.each([['knees', 'knees'], ['feetup', 'knees'], ['sag', 'hips']] as const)('does not start with bad form: %s', (style, cue) => {
+    expect(set(style, { noise: 4 })).toMatchObject({ reps: 0, cue })
+  })
+  it.each([['knees', 'knees'], ['feetup', 'knees'], ['sag', 'hips'], ['still', 'still']] as const)('does not count %s after a proper start', (style, why) => {
+    for (const noise of [0, 4]) {
+      const { reps, faults } = set(() => style, { noise })
+      expect(reps).toBe(0)
+      expect(faults).toContain(why)
+      if (style !== 'sag') expect(faults).toEqual(Array(5).fill(why)) // sagging a lot may not look like a push-up at all
+    }
+  })
+  it('counts only the proper ones in a mixed set', () => {
+    expect(set((rep) => (rep === 1 || rep === 3 ? 'knees' : 'good'))).toMatchObject({ reps: 3, faults: ['knees', 'knees'] })
+  })
+  it('asks to see the legs, and from the side', () => {
+    expect(set('good', { seen: 0.2 })).toMatchObject({ reps: 0, cue: 'show-body' })
+    expect(set('good', { width: 200 })).toMatchObject({ reps: 0, cue: 'show-body' })
+  })
+
+  const feed = (c: PushupCounter, steps: [elbow: number, ms: number][]) => {
+    const ev: (RepEvent & { t: number })[] = []
+    let t = 0
+    let e = steps[0][0]
+    for (const [to, ms] of steps) {
+      const from = e
+      for (let s = 33; s <= ms; s += 33) ev.push(...c.update(body((e = from + ((to - from) * s) / ms)), (t += 33)).map((x) => ({ ...x, t })))
+      e = to
+    }
+    return ev
+  }
+  it('needs straight arms between reps', () => {
+    const c = new PushupCounter()
+    const ev = feed(c, [[165, 1000], [80, 600], [135, 400], [80, 400], [165, 600], [165, 300]])
+    expect(c.current.reps).toBe(1)
+    expect(ev.filter((e) => e.type === 'fault')).toMatchObject([{ why: 'lockout' }])
+  })
+  it('counts the moment the arms are straight', () => {
+    const ev = feed(new PushupCounter(), [[165, 990], [80, 660], [165, 660], [165, 600]])
+    const rep = ev.find((e) => e.type === 'rep')!
+    expect(rep.t).toBeLessThanOrEqual(990 + 660 + 660 + 34)
+  })
+  it('a pause in the camera picture is not holding still', () => {
+    const c = new PushupCounter()
+    expect(c.update(body(165), 0)).toEqual([])
+    expect(c.update(body(160), 1000)).toEqual([])
+    expect(c.current.phase).toBe('searching')
+  })
+  it('one wrong reading does not stop later reps from counting', () => {
+    const c = new PushupCounter()
+    const cycle: [number, number][] = [[80, 600], [150, 600], [150, 200]]
+    feed(c, [[150, 1000], [180, 34], [180, 66], [150, 34], [150, 300], ...cycle, ...cycle, ...cycle])
+    expect(c.current.reps).toBe(3)
+  })
+})
+
 describe('readBody', () => {
   const pose = (pts: Record<number, [number, number, number]>, vis = 0.95) => {
     const lm: Point[] = Array.from({ length: 33 }, () => ({ x: 0, y: 0, z: 0, visibility: 0 }))
@@ -97,11 +190,13 @@ describe('readBody', () => {
     return lm
   }
   it('reads a plank from the side', () => {
-    const b = readBody(pose({ 11: [0, 0, 0], 13: [0, 0.3, 0], 15: [0, 0.55, 0], 23: [0.5, 0.1, 0], 25: [0.9, 0.18, 0] }))!
+    const b = readBody(pose({ 11: [0, 0, 0], 13: [0, 0.3, 0], 15: [0, 0.55, 0], 23: [0.5, 0.15, 0], 25: [0.9, 0.27, 0], 27: [1.3, 0.39, 0], 12: [0, 0, 0.3], 16: [0, 0.55, 0.3], 24: [0.5, 0.15, 0.3] }))!
     expect(b.elbow).toBeCloseTo(180)
-    expect(b.torsoTilt).toBeLessThan(15)
+    expect(b.torsoTilt).toBeLessThan(20)
     expect(b.handsBelow).toBe(true)
-    expect(b.hip).toBeGreaterThan(170)
+    expect(b.line!.hip).toBeGreaterThan(170)
+    expect(b.line!.knee).toBeGreaterThan(170)
+    expect(b.line!.kneeLift).toBeGreaterThan(0.15)
   })
   it('reads standing as upright', () => {
     expect(readBody(pose({ 11: [0, 0, 0], 13: [0, 0.3, 0], 15: [0, 0.5, 0], 23: [0, 0.5, 0] }))!.torsoTilt).toBeCloseTo(90)

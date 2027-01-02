@@ -1,7 +1,7 @@
 import { Preferences } from '@capacitor/preferences'
 
 export interface Session { id: string; at: number; reps: number; seconds: number }
-export interface Settings { goal: number; depth: 110 | 100 | 90; voice: boolean; camera: 'user' | 'environment'; theme: 'auto' | 'light' | 'dark'
+export interface Settings { goal: number; depth: 100 | 90; voice: boolean; camera: 'user' | 'environment'; theme: 'auto' | 'light' | 'dark'
   /** Whether this phone's owner has been asked about reminders. */
   asked: boolean
   remind: boolean
@@ -70,7 +70,11 @@ export function merge(v: Vault, server: Session[]) {
     ...v.sessions.filter((s) => unsent.has(s.id) && !have.has(s.id)),
   ].sort(byTime)
 }
-export const loadSettings = async () => ({ ...DEFAULTS, ...(await load<Partial<Settings>>('settings', {})) })
+export async function loadSettings(): Promise<Settings> {
+  const s = { ...DEFAULTS, ...(await load<Partial<Settings>>('settings', {})) }
+  // There used to be an easy setting, 110, that let half push-ups count.
+  return { ...s, depth: s.depth === 90 ? 90 : 100 }
+}
 export const saveSettings = (s: Settings) => Preferences.set({ key: 'settings', value: JSON.stringify(s) })
 
 /** Local calendar day, so a late-night set lands on the right date. */

@@ -10,7 +10,7 @@ import { setTheme } from './theme'
 import { groupScreens, standing } from './group-screens'
 import { call, fetchBoard, latest, left, loadBoard, outdated, waiting, withLocal, type Board } from './groups'
 import { askToNotify, canNotify, notifyDone, planReminders, type Due } from './notify'
-import { PushupCounter, type Cue } from './counter'
+import { PushupCounter, type Cue, type Fault } from './counter'
 import { currentAccount, signOut, startAuth, supabase } from './auth'
 import { authScreens } from './auth-screens'
 import { addSet, dayKey, forget, lastSevenDays, loadSettings, loadVault, removeSet, repsByDay, saveSettings, saveVault, streak, type Settings, type Vault } from './store'
@@ -32,6 +32,8 @@ let board: Board | null = null
 let boardProblem = ''
 let linkError = '' // why the last Google or email-link sign-in failed
 let settings: Settings
+/** A build for trying out the counting: VITE_TEST=1 npm run apk */
+const TESTING = !!import.meta.env.VITE_TEST
 let oldApk = false // a newer APK has to be installed by hand
 /** What the Android back button does on the current screen. Null leaves the app. */
 let goBack: (() => void) | null = null
@@ -255,12 +257,34 @@ function history() {
 
 const CUES: Record<Cue, string> = {
   none: '',
-  'get-in-frame': 'Get your head, arms and hips in view',
+  'get-in-frame': 'Get your whole body in view, from the side',
   'get-in-position': 'Get into push-up position',
+  'show-body': 'Show your whole body from the side, head to feet',
+  knees: 'Knees off the floor, legs straight',
   hold: 'Straighten your arms to begin',
   lower: 'Lower',
   'push-up': 'Push up',
   hips: 'Keep your hips in line',
+}
+
+/** What to say on the finish screen about the ones that didn't count. */
+const MISSED: Record<Fault, string> = {
+  shallow: 'not low enough',
+  lockout: 'arms not straight at the top',
+  knees: 'knees bent or on the floor',
+  hips: 'body not straight',
+  still: 'only the arms moved',
+  unseen: 'legs not in view',
+}
+
+/** Shown and said when a push-up doesn't count. */
+const FAULTS: Record<Fault, [string, string]> = {
+  shallow: ['Not counted, go lower', 'Lower'],
+  lockout: ['Not counted, straighten your arms', 'Arms straight'],
+  knees: ['Not counted, knees off the floor', 'Knees up'],
+  hips: ['Not counted, keep your body straight', 'Body straight'],
+  still: ['Not counted, move your whole body', 'Whole body'],
+  unseen: ["Not counted, your legs weren't in view", 'Show your legs'],
 }
 
 function workout() {
@@ -282,6 +306,7 @@ function workout() {
   const due = dueToday()
   let cheered = false
   if (toClear) togo.textContent = `${toClear} to go`
+  const missed: Partial<Record<Fault, number>> = {}
   let startedAt = 0
   let lastRepAt = 0
   let flashUntil = 0
@@ -312,9 +337,11 @@ function workout() {
         }
         speak(e.count === toClear ? `${e.count}. Challenge done` : String(e.count))
       } else {
-        show('Not counted, go lower')
+        missed[e.why] = (missed[e.why] ?? 0) + 1
+        const [text, said] = FAULTS[e.why]
+        show(text)
         flashUntil = t + 1500
-        speak('Lower')
+        speak(said)
       }
     }
     const s = counter.current
@@ -339,7 +366,7 @@ function workout() {
     if (done) return
     close()
     const reps = counter.current.reps
-    if (startedAt) summary(reps, duration(), cheered)
+    if (startedAt || TESTING) summary(reps, startedAt ? duration() : 0, cheered, missed, counter.report)
     else home()
   }
   // A call or app switch stops the camera. Mid-set, finish and keep the reps.
@@ -357,7 +384,7 @@ function workout() {
     if (done) return
     const reps = counter.current.reps
     close()
-    if (reps > 0) return summary(reps, duration(), cheered)
+    if (reps > 0) return summary(reps, duration(), cheered, missed, counter.report)
     cameraError(e)
   }
 
@@ -390,24 +417,27 @@ function cameraError(e: unknown) {
 // ---------- Summary ----------
 
 /** `cheered`: the notification about finishing today was already sent during the set. */
-function summary(counted: number, seconds: number, cheered: boolean) {
+function summary(counted: number, seconds: number, cheered: boolean, missed: Partial<Record<Fault, number>>, report: string) {
   let reps = counted
   const best = Math.max(0, ...vault!.sessions.map((s) => s.reps))
   app.className = 'sheet'
   app.innerHTML = `
     <h1>Set finished</h1>
-    <div class="adjust"><button id="less" aria-label="One fewer">&minus;</button><output class="total">${reps}</output><button id="more" aria-label="One more">+</button></div>
+    <div class="adjust"><button id="less" aria-label="One fewer">&minus;</button><output class="total">${reps}</output><button id="more" aria-label="One more" disabled>+</button></div>
     <p class="facts"></p>
     <p class="verdict"></p>
-    <p>Wrong count? Adjust it before saving.</p>
-    <div class="actions"><button class="primary" id="save">Save set</button><button class="quiet" id="discard">Discard</button></div>`
+    ${Object.keys(missed).length ? `<div class="missed"><h2>Not counted</h2><ul>${(Object.entries(missed) as [Fault, number][]).map(([why, n]) => `<li><b>${n}</b> ${MISSED[why]}</li>`).join('')}</ul></div>` : ''}
+    ${TESTING ? `<pre class="report">${esc(report)}</pre>` : ''}
+    <p>Counted too many? Take some off before saving.</p>
+    <div class="actions"><button class="primary" id="save">Save set</button></div>`
   const toClear = challengeLeft()
   const draw = () => {
     if (toClear) $('.verdict').textContent = reps >= toClear ? "Clears today's challenge" : `${toClear - reps} more to clear today's challenge`
     $('output').textContent = String(reps)
     const pace = reps > 0 ? `, ${(seconds / reps).toFixed(1)} s per rep` : ''
     $('.facts').textContent = `${clock(seconds)}${pace}${best > 0 && reps > best ? `. New best, up from ${best}` : ''}`
-    $<HTMLButtonElement>('#save').disabled = reps === 0
+    $('#save').textContent = reps > 0 ? 'Save set' : 'Done' // with nothing to save, it only closes
+    $<HTMLButtonElement>('#more').disabled = reps >= counted // only undoes "one fewer"
   }
   draw()
   speak(`Done. ${plural(reps, 'push-up')}`)
@@ -424,9 +454,8 @@ function summary(counted: number, seconds: number, cheered: boolean) {
   }
   goBack = save // never lose a set to the back button
   on('#less', () => { reps = Math.max(0, reps - 1); draw() })
-  on('#more', () => { reps++; draw() })
+  on('#more', () => { reps = Math.min(counted, reps + 1); draw() })
   on('#save', save)
-  on('#discard', home)
 }
 
 // ---------- Settings ----------
@@ -440,7 +469,7 @@ function settingsScreen() {
   const html = `<header class="mat"><h1 class="lead">Settings</h1></header>
     <section>
     <label class="field">Daily goal<input id="goal" type="number" inputmode="numeric" min="1" max="2000" value="${settings.goal}" /></label>
-    ${choice('depth', 'How low counts', 'Standard means elbows bent to about a right angle.', [['110', 'Easy'], ['100', 'Standard'], ['90', 'Strict']])}
+    ${choice('depth', 'How low counts', 'Standard means elbows bent to about a right angle.', [['100', 'Standard'], ['90', 'Strict']])}
     </section><section>
     ${choice('camera', 'Camera', 'The front camera lets you see your count while you train.', [['user', 'Front'], ['environment', 'Back']])}
     ${choice('voice', 'Voice count', 'Says each rep out loud.', [['true', 'On'], ['false', 'Off']])}
