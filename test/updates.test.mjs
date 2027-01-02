@@ -149,13 +149,22 @@ test('checks at most every 15 minutes and does not download twice', async () => 
   expect(seen).not.toHaveBeenCalled()
 })
 
+// Checking a signature takes real time, so the fake clock has to stand still meanwhile. Otherwise a slow
+// computer runs into the 4 second limit, and the download carries on into the next test.
+let checking = 0
+for (const name of ['importKey', 'verify']) {
+  const real = crypto.subtle[name].bind(crypto.subtle)
+  crypto.subtle[name] = (...args) => (checking++, real(...args).finally(() => checking--))
+}
+
 // Opening the app. Skips the real waiting, such as the pause after a restart.
 const open = async (show = () => phone.log.push('show')) => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   let opened = false
   const done = updates.updateFirst(show).then(() => (opened = true))
   for (let i = 0; i < 400 && !opened; i++) {
-    await new Promise((ok) => setImmediate(ok))
+    do await new Promise((ok) => setImmediate(ok))
+    while (checking)
     await vi.advanceTimersByTimeAsync(50)
   }
   vi.useRealTimers()
