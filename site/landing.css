@@ -29,6 +29,9 @@ b { font-weight: 600; }
 .phone img { position: relative; display: block; width: 100%; height: auto; border: 9px solid var(--night); border-radius: 38px; background: var(--night); }
 .phone .edge { position: absolute; inset: 0; border-radius: 38px; background: #0a0e2b; transform: translateZ(calc(var(--z) * -2.6px)); }
 .phone .edge:nth-child(4n) { background: #4a559c; }
+/* Can be turned by hand. A finger moving up or down still scrolls the page. */
+.turns { touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
+.turns.held { cursor: grabbing; }
 /* The workout screen, rebuilt in layers that float above the glass. */
 .face { position: absolute; inset: 0; border: 9px solid var(--night); border-radius: 38px; background: var(--night); overflow: hidden; }
 .face canvas { position: absolute; top: 32.7%; width: 100%; aspect-ratio: 4 / 3; }
@@ -118,6 +121,8 @@ footer a, .policy a { color: var(--mat); font-weight: 600; }
 .policy p + p, .policy ul + p { margin-top: 16px; }
 .policy ul { max-width: 34em; padding-left: 20px; display: grid; gap: 10px; }
 footer { display: flex; flex-wrap: wrap; gap: 12px 32px; }
+footer p { margin-left: auto; color: var(--soft); }
+@media (max-width: 820px) { footer p { flex-basis: 100%; margin-left: 0; } }
 
 .feedback { display: grid; gap: 22px; max-width: 34em; margin-top: 36px; }
 .feedback label { display: grid; gap: 8px; font-weight: 600; }

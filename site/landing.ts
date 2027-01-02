@@ -96,8 +96,52 @@ function move() {
     toX = (e.clientX / innerWidth) * 2 - 1
     toY = (e.clientY / innerHeight) * 2 - 1
   })
+  // A phone has no pointer to follow, so the shapes lean as it is tilted. However it is being held counts as level.
+  let level: [number, number] | null = null
+  addEventListener('deviceorientation', (e) => {
+    if (e.beta === null || e.gamma === null) return
+    level ??= [e.gamma, e.beta]
+    const lean = (now: number, from: number) => Math.max(-1, Math.min(1, (now - from) / 22))
+    toX = lean(e.gamma, level[0])
+    toY = lean(e.beta, level[1])
+    level = [level[0] + (e.gamma - level[0]) * 0.004, level[1] + (e.beta - level[1]) * 0.004]
+  })
+
+  // Dragging turns a shape. Let go and it swings back.
+  const pulls = new Map<Element, { x: number; y: number; toX: number; toY: number; held: boolean }>()
+  const pullable = (el: HTMLElement) => {
+    const pull = { x: 0, y: 0, toX: 0, toY: 0, held: false }
+    let from = [0, 0]
+    pulls.set(el, pull)
+    el.classList.add('turns')
+    el.addEventListener('dragstart', (e) => e.preventDefault()) // the browser would drag the picture instead
+    el.addEventListener('pointerdown', (e) => {
+      if (!e.isPrimary || e.button) return
+      el.setPointerCapture(e.pointerId)
+      from = [e.clientX - pull.x * 2, e.clientY + pull.y * 2]
+      pull.held = true
+      el.classList.add('held')
+    })
+    el.addEventListener('pointermove', (e) => {
+      if (!pull.held || !e.isPrimary) return
+      pull.toX = Math.max(-80, Math.min(80, (e.clientX - from[0]) / 2)) // degrees
+      pull.toY = Math.max(-30, Math.min(30, (from[1] - e.clientY) / 2))
+    })
+    for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'])
+      el.addEventListener(end, () => {
+        pull.held = false
+        pull.toX = pull.toY = 0
+        el.classList.remove('held')
+      })
+  }
+  for (const el of [live, group, days]) pullable(el)
 
   const turn = (el: HTMLElement, rx: number, ry: number) => {
+    const pull = pulls.get(el)
+    if (pull) {
+      rx += pull.y
+      ry = Math.max(-50, Math.min(50, ry + pull.x)) // further round there is no back to show
+    }
     el.style.setProperty('--rx', `${rx.toFixed(2)}deg`)
     el.style.setProperty('--ry', `${ry.toFixed(2)}deg`)
   }
@@ -115,6 +159,11 @@ function move() {
     last = now
     x += (toX - x) * ease
     y += (toY - y) * ease
+    for (const pull of pulls.values()) {
+      const follow = pull.held ? 1 - (1 - ease) ** 4 : ease / 2
+      pull.x += (pull.toX - pull.x) * follow
+      pull.y += (pull.toY - pull.y) * follow
+    }
     if (visible.has(hero)) {
       const sway = Math.sin(now / 1900)
       const away = Math.min(1, scrollY / hero.offsetHeight)
